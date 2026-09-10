@@ -23,7 +23,7 @@ export const Route = createFileRoute("/new-test")({
       },
     ],
   }),
-  component: NewTestWizard;
+  component: NewTestWizard,
 });
 
 const progressSteps = [
