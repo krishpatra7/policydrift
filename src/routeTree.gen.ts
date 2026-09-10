@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as NewTestRouteImport } from './routes/new-test'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as PoliciesIndexRouteImport } from './routes/policies.index'
 import { Route as PoliciesPolicyIdRouteImport } from './routes/policies.$policyId'
@@ -22,6 +23,11 @@ import { Route as SuitesSuiteIdRouteImport } from './routes/suites.$suiteId'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewTestRoute = NewTestRouteImport.update({
+  id: '/new-test',
+  path: '/new-test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -67,6 +73,7 @@ const SuitesSuiteIdRoute = SuitesSuiteIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/new-test': typeof NewTestRoute
   '/settings': typeof SettingsRoute
   '/policies/$policyId': typeof PoliciesPolicyIdRoute
   '/runs/$runId': typeof RunsRunIdRoute
@@ -78,6 +85,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/new-test': typeof NewTestRoute
   '/settings': typeof SettingsRoute
   '/policies/$policyId': typeof PoliciesPolicyIdRoute
   '/runs/$runId': typeof RunsRunIdRoute
@@ -90,6 +98,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/new-test': typeof NewTestRoute
   '/settings': typeof SettingsRoute
   '/policies/$policyId': typeof PoliciesPolicyIdRoute
   '/runs/$runId': typeof RunsRunIdRoute
@@ -103,6 +112,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/new-test'
     | '/settings'
     | '/policies/$policyId'
     | '/runs/$runId'
@@ -114,6 +124,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/new-test'
     | '/settings'
     | '/policies/$policyId'
     | '/runs/$runId'
@@ -125,6 +136,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/new-test'
     | '/settings'
     | '/policies/$policyId'
     | '/runs/$runId'
@@ -137,6 +149,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  NewTestRoute: typeof NewTestRoute
   SettingsRoute: typeof SettingsRoute
   PoliciesPolicyIdRoute: typeof PoliciesPolicyIdRoute
   RunsRunIdRoute: typeof RunsRunIdRoute
@@ -154,6 +167,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/new-test': {
+      id: '/new-test'
+      path: '/new-test'
+      fullPath: '/new-test'
+      preLoaderRoute: typeof NewTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -217,6 +237,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  NewTestRoute: NewTestRoute,
   SettingsRoute: SettingsRoute,
   PoliciesPolicyIdRoute: PoliciesPolicyIdRoute,
   RunsRunIdRoute: RunsRunIdRoute,
