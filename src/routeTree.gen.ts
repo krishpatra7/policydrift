@@ -10,33 +10,141 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as PoliciesIndexRouteImport } from './routes/policies.index'
+import { Route as PoliciesPolicyIdRouteImport } from './routes/policies.$policyId'
+import { Route as RegressionsIndexRouteImport } from './routes/regressions.index'
+import { Route as RunsIndexRouteImport } from './routes/runs.index'
+import { Route as RunsRunIdRouteImport } from './routes/runs.$runId'
+import { Route as SuitesIndexRouteImport } from './routes/suites.index'
+import { Route as SuitesSuiteIdRouteImport } from './routes/suites.$suiteId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PoliciesIndexRoute = PoliciesIndexRouteImport.update({
+  id: '/policies/',
+  path: '/policies/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PoliciesPolicyIdRoute = PoliciesPolicyIdRouteImport.update({
+  id: '/policies/$policyId',
+  path: '/policies/$policyId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegressionsIndexRoute = RegressionsIndexRouteImport.update({
+  id: '/regressions/',
+  path: '/regressions/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RunsIndexRoute = RunsIndexRouteImport.update({
+  id: '/runs/',
+  path: '/runs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RunsRunIdRoute = RunsRunIdRouteImport.update({
+  id: '/runs/$runId',
+  path: '/runs/$runId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuitesIndexRoute = SuitesIndexRouteImport.update({
+  id: '/suites/',
+  path: '/suites/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SuitesSuiteIdRoute = SuitesSuiteIdRouteImport.update({
+  id: '/suites/$suiteId',
+  path: '/suites/$suiteId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
+  '/policies/$policyId': typeof PoliciesPolicyIdRoute
+  '/runs/$runId': typeof RunsRunIdRoute
+  '/suites/$suiteId': typeof SuitesSuiteIdRoute
+  '/policies/': typeof PoliciesIndexRoute
+  '/regressions/': typeof RegressionsIndexRoute
+  '/runs/': typeof RunsIndexRoute
+  '/suites/': typeof SuitesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
+  '/policies/$policyId': typeof PoliciesPolicyIdRoute
+  '/runs/$runId': typeof RunsRunIdRoute
+  '/suites/$suiteId': typeof SuitesSuiteIdRoute
+  '/policies': typeof PoliciesIndexRoute
+  '/regressions': typeof RegressionsIndexRoute
+  '/runs': typeof RunsIndexRoute
+  '/suites': typeof SuitesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
+  '/policies/$policyId': typeof PoliciesPolicyIdRoute
+  '/runs/$runId': typeof RunsRunIdRoute
+  '/suites/$suiteId': typeof SuitesSuiteIdRoute
+  '/policies/': typeof PoliciesIndexRoute
+  '/regressions/': typeof RegressionsIndexRoute
+  '/runs/': typeof RunsIndexRoute
+  '/suites/': typeof SuitesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/settings'
+    | '/policies/$policyId'
+    | '/runs/$runId'
+    | '/suites/$suiteId'
+    | '/policies/'
+    | '/regressions/'
+    | '/runs/'
+    | '/suites/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/settings'
+    | '/policies/$policyId'
+    | '/runs/$runId'
+    | '/suites/$suiteId'
+    | '/policies'
+    | '/regressions'
+    | '/runs'
+    | '/suites'
+  id:
+    | '__root__'
+    | '/'
+    | '/settings'
+    | '/policies/$policyId'
+    | '/runs/$runId'
+    | '/suites/$suiteId'
+    | '/policies/'
+    | '/regressions/'
+    | '/runs/'
+    | '/suites/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SettingsRoute: typeof SettingsRoute
+  PoliciesPolicyIdRoute: typeof PoliciesPolicyIdRoute
+  RunsRunIdRoute: typeof RunsRunIdRoute
+  SuitesSuiteIdRoute: typeof SuitesSuiteIdRoute
+  PoliciesIndexRoute: typeof PoliciesIndexRoute
+  RegressionsIndexRoute: typeof RegressionsIndexRoute
+  RunsIndexRoute: typeof RunsIndexRoute
+  SuitesIndexRoute: typeof SuitesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +156,75 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/policies/': {
+      id: '/policies/'
+      path: '/policies'
+      fullPath: '/policies/'
+      preLoaderRoute: typeof PoliciesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/policies/$policyId': {
+      id: '/policies/$policyId'
+      path: '/policies/$policyId'
+      fullPath: '/policies/$policyId'
+      preLoaderRoute: typeof PoliciesPolicyIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/regressions/': {
+      id: '/regressions/'
+      path: '/regressions'
+      fullPath: '/regressions/'
+      preLoaderRoute: typeof RegressionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/runs/': {
+      id: '/runs/'
+      path: '/runs'
+      fullPath: '/runs/'
+      preLoaderRoute: typeof RunsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/runs/$runId': {
+      id: '/runs/$runId'
+      path: '/runs/$runId'
+      fullPath: '/runs/$runId'
+      preLoaderRoute: typeof RunsRunIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/suites/': {
+      id: '/suites/'
+      path: '/suites'
+      fullPath: '/suites/'
+      preLoaderRoute: typeof SuitesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/suites/$suiteId': {
+      id: '/suites/$suiteId'
+      path: '/suites/$suiteId'
+      fullPath: '/suites/$suiteId'
+      preLoaderRoute: typeof SuitesSuiteIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SettingsRoute: SettingsRoute,
+  PoliciesPolicyIdRoute: PoliciesPolicyIdRoute,
+  RunsRunIdRoute: RunsRunIdRoute,
+  SuitesSuiteIdRoute: SuitesSuiteIdRoute,
+  PoliciesIndexRoute: PoliciesIndexRoute,
+  RegressionsIndexRoute: RegressionsIndexRoute,
+  RunsIndexRoute: RunsIndexRoute,
+  SuitesIndexRoute: SuitesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
