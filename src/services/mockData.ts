@@ -788,7 +788,7 @@ function generateFillerCases(
   templates: Array<{ name: string; category: string; input: string; rule: string; expected: string }>,
 ): TestCase[] {
   return Array.from({ length: count }, (_, i) => {
-    const t = templates[i % templates.length];
+    const t = templates[i % templates.length]!;
     const n = startIndex + i;
     return {
       id: `${prefix}_${String(n).padStart(3, "0")}`,
