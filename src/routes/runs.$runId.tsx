@@ -13,8 +13,8 @@ import type { TestResult } from "@/types/policyDrift";
 type Filter = "all" | "expected" | "stable" | "regressions";
 
 export const Route = createFileRoute("/runs/$runId")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    filter: (search.filter as Filter) ?? "all",
+  validateSearch: (search: Record<string, unknown>): { filter?: Filter } => ({
+    filter: (search["filter"] as Filter | undefined) ?? "all",
   }),
   loader: ({ params }) => {
     if (!getRunById(params.runId)) throw notFound();
@@ -50,7 +50,7 @@ const filterTabs: Array<{ key: Filter; label: string }> = [
 
 function RunDetail() {
   const { runId } = Route.useParams();
-  const { filter } = Route.useSearch();
+  const { filter = "all" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const run = getRunById(runId)!;
   const policy = getPolicyById(run.policyId);
