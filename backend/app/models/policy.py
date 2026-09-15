@@ -16,7 +16,9 @@ class ImpactLevel(str, Enum):
     LOW = "LOW"
 
 
-class PolicyDiffRequest(BaseModel):
+class PolicyPairRequest(BaseModel):
+    """Shared shape for endpoints that take an old/new policy pair."""
+
     old_policy: str = Field(..., min_length=1, description="Previous policy document text.")
     new_policy: str = Field(..., min_length=1, description="Updated policy document text.")
 
@@ -27,6 +29,10 @@ class PolicyDiffRequest(BaseModel):
         if not stripped:
             raise ValueError("must not be empty or whitespace-only")
         return stripped
+
+
+class PolicyDiffRequest(PolicyPairRequest):
+    pass
 
 
 class PolicyChange(BaseModel):

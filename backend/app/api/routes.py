@@ -4,7 +4,12 @@ from fastapi import APIRouter, Depends
 
 from app.core.config import Settings, get_settings
 from app.models.policy import PolicyDiffRequest, PolicyDiffResponse
+from app.models.test_case import TestCaseGenerationRequest, TestCaseGenerationResponse
 from app.services.policy_diff import PolicyDiffService, get_policy_diff_service
+from app.services.test_case_generation import (
+    TestCaseGenerationService,
+    get_test_case_generation_service,
+)
 
 router = APIRouter()
 
@@ -19,6 +24,12 @@ def policy_diff_service_dep(
     return get_policy_diff_service(settings)
 
 
+def generate_test_cases_service_dep(
+    settings: Annotated[Settings, Depends(settings_dep)],
+) -> TestCaseGenerationService:
+    return get_test_case_generation_service(settings)
+
+
 @router.get("/health")
 def health(settings: Annotated[Settings, Depends(settings_dep)]) -> dict[str, str]:
     return {"status": "healthy", "service": settings.app_name}
@@ -31,3 +42,12 @@ def policy_diff(
 ) -> PolicyDiffResponse:
     changes = service.diff(payload.old_policy, payload.new_policy)
     return PolicyDiffResponse(changes=changes)
+
+
+@router.post("/api/test-cases", response_model=TestCaseGenerationResponse)
+def generate_test_cases(
+    payload: TestCaseGenerationRequest,
+    service: Annotated[TestCaseGenerationService, Depends(generate_test_cases_service_dep)],
+) -> TestCaseGenerationResponse:
+    test_cases = service.generate(payload.old_policy, payload.new_policy)
+    return TestCaseGenerationResponse(test_cases=test_cases)

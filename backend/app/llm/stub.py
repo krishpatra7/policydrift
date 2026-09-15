@@ -1,6 +1,7 @@
 """Deterministic development provider. Makes no network or paid API calls."""
 
 from app.models.policy import ChangeType, ImpactLevel, PolicyChange, PolicyDiffResponse
+from app.models.test_case import TestCase, TestCaseGenerationResponse, TestCaseType
 from app.llm.base import LLMProvider
 
 
@@ -47,3 +48,54 @@ class StubLLMProvider(LLMProvider):
             ),
         ]
         return PolicyDiffResponse(changes=changes).model_dump()
+
+    def generate_test_cases(
+        self, old_policy: str, new_policy: str, changes: list[PolicyChange]
+    ) -> dict:
+        if not changes:
+            return TestCaseGenerationResponse(test_cases=[]).model_dump()
+
+        test_cases = [
+            TestCase(
+                id="affected-1",
+                test_type=TestCaseType.AFFECTED,
+                title="Standard customer return on day 20 falls outside the new window",
+                scenario="A standard customer requests a return on day 20 after delivery.",
+                source_rule="Standard Return Window",
+                expected_old_behavior="Return is allowed (within the 30-day window).",
+                expected_new_behavior="Return is denied (outside the 14-day window).",
+                rationale="The standard return window was shortened from 30 to 14 days.",
+            ),
+            TestCase(
+                id="affected-2",
+                test_type=TestCaseType.AFFECTED,
+                title="Premium customer return on day 20 uses the new premium exception",
+                scenario="A premium customer requests a return on day 20 after delivery.",
+                source_rule="Premium Customer Return Window",
+                expected_old_behavior=(
+                    "Return is allowed under the general 30-day rule "
+                    "(no premium-specific rule existed)."
+                ),
+                expected_new_behavior=(
+                    "Return is allowed under the new premium-customer 30-day exception."
+                ),
+                rationale=(
+                    "A new premium-customer exception preserves a 30-day window that "
+                    "no longer applies to standard customers."
+                ),
+            ),
+            TestCase(
+                id="invariant-1",
+                test_type=TestCaseType.INVARIANT,
+                title="Damaged-item exchange window is unaffected by the return-window change",
+                scenario=(
+                    "A customer requests an exchange for a damaged product on day 45 "
+                    "after delivery."
+                ),
+                source_rule="Damaged Product Exchange Window",
+                expected_old_behavior="Exchange is allowed (within the 60-day damaged-item window).",
+                expected_new_behavior="Exchange is allowed (within the 60-day damaged-item window).",
+                rationale="The damaged-item exchange rule was not touched by the policy update.",
+            ),
+        ]
+        return TestCaseGenerationResponse(test_cases=test_cases).model_dump()

@@ -2,6 +2,8 @@
 
 from abc import ABC, abstractmethod
 
+from app.models.policy import PolicyChange
+
 
 class LLMServiceError(Exception):
     """Upstream model error that should not be turned into a fake success."""
@@ -36,3 +38,16 @@ class LLMProvider(ABC):
     def generate_policy_diff(self, old_policy: str, new_policy: str) -> dict:
         """Return a dict shaped like PolicyDiffResponse: ``{"changes": [...]}``."""
         raise NotImplementedError
+
+    def generate_test_cases(
+        self, old_policy: str, new_policy: str, changes: list[PolicyChange]
+    ) -> dict:
+        """Return a dict shaped like TestCaseGenerationResponse: ``{"test_cases": [...]}``.
+
+        Not abstract: existing fake providers used only for policy-diff tests
+        should not be forced to implement this. Concrete vendor providers that
+        support test-case generation override it.
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__} does not implement generate_test_cases."
+        )

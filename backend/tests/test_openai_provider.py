@@ -12,6 +12,7 @@ from app.llm.base import LLMConfigurationError, LLMOutputValidationError, LLMPro
 from app.llm.openai_provider import OpenAIProvider
 from app.llm.provider import get_llm_provider
 from app.models.policy import ChangeType, ImpactLevel, PolicyChange, PolicyDiffResponse
+from app.models.test_case import TestCase, TestCaseGenerationResponse, TestCaseType
 
 OLD_POLICY = "Standard customers may return eligible purchases within 30 days."
 NEW_POLICY = "Standard customers may return eligible purchases within 14 days."
@@ -94,3 +95,52 @@ def test_openai_provider_raises_when_output_not_parsed() -> None:
 
     with pytest.raises(LLMOutputValidationError):
         provider.generate_policy_diff(OLD_POLICY, NEW_POLICY)
+
+
+def test_openai_provider_generates_test_cases_via_fake_client() -> None:
+    parsed = TestCaseGenerationResponse(
+        test_cases=[
+            TestCase(
+                id="affected-1",
+                test_type=TestCaseType.AFFECTED,
+                title="Standard customer return on day 20",
+                scenario="A standard customer requests a return on day 20 after delivery.",
+                source_rule="Standard Return Window",
+                expected_old_behavior="Return is allowed.",
+                expected_new_behavior="Return is denied.",
+                rationale="The standard return window was shortened.",
+            )
+        ]
+    )
+    fake_client = FakeOpenAIClient(result=parsed)
+    provider = OpenAIProvider(api_key="sk-fake", model="gpt-4o-mini", client=fake_client)
+    change = PolicyChange(
+        rule_name="Standard Return Window",
+        change_type=ChangeType.MODIFIED,
+        old_text=OLD_POLICY,
+        new_text=NEW_POLICY,
+        expected_affected_behaviors=[],
+        impact=ImpactLevel.HIGH,
+    )
+
+    result = provider.generate_test_cases(OLD_POLICY, NEW_POLICY, changes=[change])
+
+    assert result == parsed.model_dump()
+    assert fake_client.responses.calls[0]["model"] == "gpt-4o-mini"
+    assert fake_client.responses.calls[0]["text_format"] is TestCaseGenerationResponse
+
+
+def test_openai_provider_test_cases_raises_on_sdk_error() -> None:
+    fake_client = FakeOpenAIClient(result=OpenAIError("upstream failure"))
+    provider = OpenAIProvider(api_key="sk-fake", model="gpt-4o-mini", client=fake_client)
+
+    with pytest.raises(LLMProviderError):
+        provider.generate_test_cases(OLD_POLICY, NEW_POLICY, changes=[])
+
+
+def test_openai_provider_test_cases_raises_when_output_not_parsed() -> None:
+    fake_client = FakeOpenAIClient(result=None)
+    provider = OpenAIProvider(api_key="sk-fake", model="gpt-4o-mini", client=fake_client)
+
+    with pytest.raises(LLMOutputValidationError):
+        provider.generate_test_cases(OLD_POLICY, NEW_POLICY, changes=[])
