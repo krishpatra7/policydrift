@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.routes import router
 from app.core.config import get_settings
+from app.llm.base import LLMServiceError
 
 settings = get_settings()
 
@@ -34,6 +35,13 @@ async def validation_error_handler(
         status_code=422,
         content={"detail": jsonable_encoder(exc.errors())},
     )
+
+
+@app.exception_handler(LLMServiceError)
+async def llm_service_error_handler(
+    _request: Request, exc: LLMServiceError
+) -> JSONResponse:
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
 @app.exception_handler(ValueError)

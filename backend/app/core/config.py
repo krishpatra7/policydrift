@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,6 +11,7 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        populate_by_name=True,
     )
 
     app_name: str = "policydrift-api"
@@ -18,12 +20,15 @@ class Settings(BaseSettings):
         "http://localhost:5173,http://127.0.0.1:5173,"
         "http://localhost:8080,http://127.0.0.1:8080"
     )
-    policy_diff_provider: str = "stub"
+    llm_provider: str = Field(
+        default="stub",
+        validation_alias=AliasChoices("LLM_PROVIDER", "POLICY_DIFF_PROVIDER"),
+    )
+    llm_model: str | None = Field(default=None, validation_alias=AliasChoices("LLM_MODEL"))
+    llm_api_key: str | None = Field(default=None, validation_alias=AliasChoices("LLM_API_KEY"))
 
     # Reserved for later phases — do not use real credentials in committed files.
     database_url: str | None = None
-    llm_api_key: str | None = None
-    llm_model: str | None = None
 
     @property
     def cors_origin_list(self) -> list[str]:

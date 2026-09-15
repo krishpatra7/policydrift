@@ -1,6 +1,6 @@
-# PolicyDrift API (Phase 1)
+# PolicyDrift API
 
-Python FastAPI backend for PolicyDrift. Phase 1 exposes health checking and a stub policy-diff endpoint. It does not yet call an LLM, persist to PostgreSQL, or connect to the React frontend.
+Python FastAPI backend for PolicyDrift. It does not yet persist to PostgreSQL, generate tests, or connect to the React frontend.
 
 ## Setup
 
@@ -33,7 +33,7 @@ On macOS / Linux:
 cp .env.example .env
 ```
 
-Do not put real credentials in `.env`. `.env` is gitignored.
+Keep `LLM_PROVIDER=stub` for local development. Leave `LLM_API_KEY` empty. Do not commit `.env` or real credentials.
 
 ## Run the API
 
@@ -47,14 +47,6 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 - Policy diff: `POST http://127.0.0.1:8000/api/policy-diff`
 - Interactive docs: `http://127.0.0.1:8000/docs`
 
-Example:
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/policy-diff ^
-  -H "Content-Type: application/json" ^
-  -d "{\"old_policy\": \"30-day returns\", \"new_policy\": \"14-day returns\"}"
-```
-
 ## Tests
 
 From `backend`:
@@ -63,8 +55,14 @@ From `backend`:
 pytest
 ```
 
-## Phase 1 notes
+Tests mock any non-stub provider and must not call a paid API.
 
-- `POST /api/policy-diff` is served by `StubPolicyDiffService`. Identical policy texts return an empty change list; otherwise a small deterministic example is returned.
-- Replace the stub in `app/services/policy_diff.py` with an LLM implementation in Phase 2 without changing the request/response models.
-- Database code should later live under `app/db/`.
+## Policy diff providers
+
+`POST /api/policy-diff` validates input, then `PolicyDiffService` calls an `LLMProvider`.
+
+- `LLM_PROVIDER=stub` (default): deterministic local example. No paid calls.
+- `LLM_PROVIDER=openai`: calls the OpenAI Responses API with structured output (`text_format=PolicyDiffResponse`), so replies are schema-validated by the SDK rather than parsed from prose. Requires `LLM_MODEL` and `LLM_API_KEY`. A provider failure or a response that doesn't parse into `PolicyDiffResponse` raises an error — it never fabricates a successful diff.
+- Other provider names are rejected with a configuration error.
+
+Set `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY` in `.env` only (never commit real keys; `.env` is gitignored). Automated tests always use the stub or a fake provider and never call OpenAI.
