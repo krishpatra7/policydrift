@@ -51,3 +51,15 @@ class LLMProvider(ABC):
         raise NotImplementedError(
             f"{type(self).__name__} does not implement generate_test_cases."
         )
+
+    def execute_policy_scenario(self, policy: str, scenario: str) -> dict:
+        """Return a dict shaped like PolicyExecutionResult: decision/explanation/
+        policy_evidence, grounded only in the supplied policy text.
+
+        Not abstract: existing fake providers used only for earlier phases
+        should not be forced to implement this. Concrete vendor providers that
+        support test execution override it.
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__} does not implement execute_policy_scenario."
+        )

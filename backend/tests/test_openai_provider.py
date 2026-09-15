@@ -11,6 +11,7 @@ from app.core.config import Settings
 from app.llm.base import LLMConfigurationError, LLMOutputValidationError, LLMProviderError
 from app.llm.openai_provider import OpenAIProvider
 from app.llm.provider import get_llm_provider
+from app.models.execution import Decision, PolicyExecutionResult
 from app.models.policy import ChangeType, ImpactLevel, PolicyChange, PolicyDiffResponse
 from app.models.test_case import TestCase, TestCaseGenerationResponse, TestCaseType
 
@@ -144,3 +145,37 @@ def test_openai_provider_test_cases_raises_when_output_not_parsed() -> None:
 
     with pytest.raises(LLMOutputValidationError):
         provider.generate_test_cases(OLD_POLICY, NEW_POLICY, changes=[])
+
+
+def test_openai_provider_executes_policy_scenario_via_fake_client() -> None:
+    parsed = PolicyExecutionResult(
+        decision=Decision.ALLOW,
+        explanation="The scenario falls within the stated return window.",
+        policy_evidence=OLD_POLICY,
+    )
+    fake_client = FakeOpenAIClient(result=parsed)
+    provider = OpenAIProvider(api_key="sk-fake", model="gpt-4o-mini", client=fake_client)
+
+    result = provider.execute_policy_scenario(
+        OLD_POLICY, "A standard customer requests a return on day 20 after delivery."
+    )
+
+    assert result == parsed.model_dump()
+    assert fake_client.responses.calls[0]["model"] == "gpt-4o-mini"
+    assert fake_client.responses.calls[0]["text_format"] is PolicyExecutionResult
+
+
+def test_openai_provider_execute_policy_scenario_raises_on_sdk_error() -> None:
+    fake_client = FakeOpenAIClient(result=OpenAIError("upstream failure"))
+    provider = OpenAIProvider(api_key="sk-fake", model="gpt-4o-mini", client=fake_client)
+
+    with pytest.raises(LLMProviderError):
+        provider.execute_policy_scenario(OLD_POLICY, "some scenario")
+
+
+def test_openai_provider_execute_policy_scenario_raises_when_output_not_parsed() -> None:
+    fake_client = FakeOpenAIClient(result=None)
+    provider = OpenAIProvider(api_key="sk-fake", model="gpt-4o-mini", client=fake_client)
+
+    with pytest.raises(LLMOutputValidationError):
+        provider.execute_policy_scenario(OLD_POLICY, "some scenario")

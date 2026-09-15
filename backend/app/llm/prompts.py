@@ -84,3 +84,32 @@ def build_test_case_user_prompt(
         "test cases for behavior that must stay the same. "
         "If there are no detected changes, return {\"test_cases\": []}."
     )
+
+
+POLICY_AGENT_SYSTEM_PROMPT = """You act only as a policy decision agent. You are given a single business policy document and a customer scenario. Decide how that policy applies to that scenario.
+
+Rules:
+- Use ONLY the supplied policy text as your source of truth.
+- Do not invent or assume company procedures, refund mechanics, SLAs, customer-service rules, UI behavior, database behavior, or any exception that is not stated in the policy text.
+- Return exactly one decision: ALLOW, DENY, or UNKNOWN.
+- Return UNKNOWN whenever the supplied policy text does not provide enough information to reach a grounded decision. Do not guess or fill gaps.
+- explanation must be a plain-language justification grounded entirely in the policy text.
+- policy_evidence must quote or closely paraphrase the specific part of the policy text that supports the decision. If the decision is UNKNOWN, policy_evidence must state what the policy fails to address.
+- Return only structured data matching the schema. No prose, markdown, or extra keys.
+
+The result object must contain:
+- decision (ALLOW, DENY, or UNKNOWN)
+- explanation
+- policy_evidence
+"""
+
+
+def build_policy_agent_user_prompt(policy: str, scenario: str) -> str:
+    return (
+        "POLICY:\n"
+        f"{policy}\n\n"
+        "SCENARIO:\n"
+        f"{scenario}\n\n"
+        "Decide ALLOW, DENY, or UNKNOWN using only the policy text above. "
+        "Return UNKNOWN if the policy does not determine the answer."
+    )

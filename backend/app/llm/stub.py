@@ -1,8 +1,40 @@
 """Deterministic development provider. Makes no network or paid API calls."""
 
+import re
+
+from app.models.execution import Decision, PolicyExecutionResult
 from app.models.policy import ChangeType, ImpactLevel, PolicyChange, PolicyDiffResponse
 from app.models.test_case import TestCase, TestCaseGenerationResponse, TestCaseType
 from app.llm.base import LLMProvider
+
+_SCENARIO_DAY_PATTERN = re.compile(r"day\s+(\d+)", re.IGNORECASE)
+_SENTENCE_DAY_PATTERN = re.compile(r"(\d+)[- ]days?\b", re.IGNORECASE)
+
+
+def _extract_scenario_day(scenario: str) -> int | None:
+    match = _SCENARIO_DAY_PATTERN.search(scenario)
+    return int(match.group(1)) if match else None
+
+
+def _find_relevant_window(policy: str, scenario: str) -> tuple[int, str] | None:
+    """Find the policy sentence that governs this scenario's customer/item tier
+    and the day-window it states. Returns None if no sentence mentions the
+    tier keyword implied by the scenario — the caller must treat that as
+    ungrounded rather than falling back to an unrelated rule.
+    """
+    scenario_lower = scenario.lower()
+    if "damaged" in scenario_lower:
+        keyword = "damaged"
+    elif "premium" in scenario_lower:
+        keyword = "premium"
+    else:
+        keyword = "standard"
+
+    for sentence in re.split(r"(?<=[.])\s+", policy):
+        day_match = _SENTENCE_DAY_PATTERN.search(sentence)
+        if day_match and keyword in sentence.lower():
+            return int(day_match.group(1)), sentence.strip()
+    return None
 
 
 class StubLLMProvider(LLMProvider):
@@ -99,3 +131,37 @@ class StubLLMProvider(LLMProvider):
             ),
         ]
         return TestCaseGenerationResponse(test_cases=test_cases).model_dump()
+
+    def execute_policy_scenario(self, policy: str, scenario: str) -> dict:
+        scenario_day = _extract_scenario_day(scenario)
+        window = _find_relevant_window(policy, scenario)
+
+        if scenario_day is None or window is None:
+            return PolicyExecutionResult(
+                decision=Decision.UNKNOWN,
+                explanation=(
+                    "The supplied policy text does not state a rule that covers "
+                    "this scenario, so no grounded decision can be made."
+                ),
+                policy_evidence="No matching policy rule was found for this scenario.",
+            ).model_dump()
+
+        window_days, evidence = window
+        if scenario_day <= window_days:
+            return PolicyExecutionResult(
+                decision=Decision.ALLOW,
+                explanation=(
+                    f"The scenario falls on day {scenario_day}, which is within the "
+                    f"{window_days}-day window stated in the policy."
+                ),
+                policy_evidence=evidence,
+            ).model_dump()
+
+        return PolicyExecutionResult(
+            decision=Decision.DENY,
+            explanation=(
+                f"The scenario falls on day {scenario_day}, which is outside the "
+                f"{window_days}-day window stated in the policy."
+            ),
+            policy_evidence=evidence,
+        ).model_dump()
