@@ -11,7 +11,8 @@ from app.core.config import Settings
 from app.llm.base import LLMConfigurationError, LLMOutputValidationError, LLMProviderError
 from app.llm.openai_provider import OpenAIProvider
 from app.llm.provider import get_llm_provider
-from app.models.execution import Decision, PolicyExecutionResult
+from app.models.decision import Decision
+from app.models.execution import PolicyExecutionResult
 from app.models.policy import ChangeType, ImpactLevel, PolicyChange, PolicyDiffResponse
 from app.models.test_case import TestCase, TestCaseGenerationResponse, TestCaseType
 
@@ -109,6 +110,8 @@ def test_openai_provider_generates_test_cases_via_fake_client() -> None:
                 source_rule="Standard Return Window",
                 expected_old_behavior="Return is allowed.",
                 expected_new_behavior="Return is denied.",
+                expected_old_decision=Decision.ALLOW,
+                expected_new_decision=Decision.DENY,
                 rationale="The standard return window was shortened.",
             )
         ]

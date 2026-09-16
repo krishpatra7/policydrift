@@ -5,8 +5,13 @@ from fastapi import APIRouter, Depends
 from app.core.config import Settings, get_settings
 from app.models.execution import ExecuteTestsRequest, ExecuteTestsResponse
 from app.models.policy import PolicyDiffRequest, PolicyDiffResponse
+from app.models.regression import ClassifyRegressionsRequest, ClassifyRegressionsResponse
 from app.models.test_case import TestCaseGenerationRequest, TestCaseGenerationResponse
 from app.services.policy_diff import PolicyDiffService, get_policy_diff_service
+from app.services.regression_classification import (
+    RegressionClassificationService,
+    get_regression_classification_service,
+)
 from app.services.test_case_generation import (
     TestCaseGenerationService,
     get_test_case_generation_service,
@@ -36,6 +41,10 @@ def execute_tests_service_dep(
     settings: Annotated[Settings, Depends(settings_dep)],
 ) -> TestExecutionService:
     return get_test_execution_service(settings)
+
+
+def regression_classification_service_dep() -> RegressionClassificationService:
+    return get_regression_classification_service()
 
 
 @router.get("/health")
@@ -68,3 +77,13 @@ def execute_tests(
 ) -> ExecuteTestsResponse:
     executions = service.execute(payload.old_policy, payload.new_policy, payload.test_cases)
     return ExecuteTestsResponse(executions=executions)
+
+
+@router.post("/api/classify-regressions", response_model=ClassifyRegressionsResponse)
+def classify_regressions(
+    payload: ClassifyRegressionsRequest,
+    service: Annotated[
+        RegressionClassificationService, Depends(regression_classification_service_dep)
+    ],
+) -> ClassifyRegressionsResponse:
+    return service.classify(payload.test_cases, payload.executions)

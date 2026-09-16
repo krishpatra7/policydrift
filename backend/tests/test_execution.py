@@ -9,7 +9,8 @@ from app.api.routes import execute_tests_service_dep
 from app.llm.base import LLMOutputValidationError, LLMProvider, LLMProviderError
 from app.llm.stub import StubLLMProvider
 from app.main import app
-from app.models.execution import Decision, PolicyExecutionResult
+from app.models.decision import Decision
+from app.models.execution import PolicyExecutionResult
 from app.models.test_case import TestCase, TestCaseType
 from app.services.test_execution import TestExecutionService
 
@@ -33,6 +34,8 @@ AFFECTED_CASE = TestCase(
     source_rule="Standard Return Window",
     expected_old_behavior="Return is allowed (within the 30-day window).",
     expected_new_behavior="Return is denied (outside the 14-day window).",
+    expected_old_decision=Decision.ALLOW,
+    expected_new_decision=Decision.DENY,
     rationale="The standard return window was shortened from 30 to 14 days.",
 )
 
@@ -46,6 +49,8 @@ INVARIANT_CASE = TestCase(
     source_rule="Damaged Product Exchange Window",
     expected_old_behavior="Exchange is allowed (within the 60-day window).",
     expected_new_behavior="Exchange is allowed (within the 60-day window).",
+    expected_old_decision=Decision.ALLOW,
+    expected_new_decision=Decision.ALLOW,
     rationale="The damaged-item exchange rule was not modified.",
 )
 

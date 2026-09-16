@@ -10,6 +10,7 @@ from app.api.routes import generate_test_cases_service_dep
 from app.llm.base import LLMOutputValidationError, LLMProvider, LLMProviderError
 from app.llm.stub import StubLLMProvider
 from app.main import app
+from app.models.decision import Decision
 from app.models.policy import ChangeType, ImpactLevel, PolicyChange
 from app.models.test_case import TestCase, TestCaseGenerationResponse, TestCaseType
 from app.services.policy_diff import PolicyDiffService
@@ -46,6 +47,8 @@ VALID_STRUCTURED_RESULT = {
             "source_rule": "Standard Return Window",
             "expected_old_behavior": "Return is allowed (within the 30-day window).",
             "expected_new_behavior": "Return is denied (outside the 14-day window).",
+            "expected_old_decision": "ALLOW",
+            "expected_new_decision": "DENY",
             "rationale": "The standard return window was shortened from 30 to 14 days.",
         },
         {
@@ -56,6 +59,8 @@ VALID_STRUCTURED_RESULT = {
             "source_rule": "Damaged Product Exchange Window",
             "expected_old_behavior": "Exchange is allowed (within the 60-day window).",
             "expected_new_behavior": "Exchange is allowed (within the 60-day window).",
+            "expected_old_decision": "ALLOW",
+            "expected_new_decision": "ALLOW",
             "rationale": "The damaged-item exchange rule was not modified.",
         },
     ]
@@ -125,6 +130,62 @@ def test_test_case_model_rejects_missing_fields() -> None:
         TestCase.model_validate({"id": "bad-2", "test_type": "AFFECTED"})
 
 
+def test_test_case_model_rejects_affected_with_identical_decisions() -> None:
+    """AFFECTED means the observable decision changes. A rule can gain new
+    wording (or a new exception) while resolving to the same decision — that
+    is an INVARIANT case, not AFFECTED, regardless of the rule text.
+    """
+    with pytest.raises(ValidationError, match="AFFECTED"):
+        TestCase(
+            id="bad-affected",
+            test_type=TestCaseType.AFFECTED,
+            title="x",
+            scenario="x",
+            source_rule="x",
+            expected_old_behavior="Allowed.",
+            expected_new_behavior="Still allowed.",
+            expected_old_decision=Decision.ALLOW,
+            expected_new_decision=Decision.ALLOW,
+            rationale="x",
+        )
+
+
+def test_test_case_model_rejects_invariant_with_different_decisions() -> None:
+    with pytest.raises(ValidationError, match="INVARIANT"):
+        TestCase(
+            id="bad-invariant",
+            test_type=TestCaseType.INVARIANT,
+            title="x",
+            scenario="x",
+            source_rule="x",
+            expected_old_behavior="Allowed.",
+            expected_new_behavior="Denied.",
+            expected_old_decision=Decision.ALLOW,
+            expected_new_decision=Decision.DENY,
+            rationale="x",
+        )
+
+
+def test_test_case_model_accepts_invariant_when_rule_text_changed_but_decision_did_not() -> None:
+    """The premium-exception scenario: the rule text changed (a new
+    exception was added) but the decision it produces did not move, so this
+    must validate as INVARIANT.
+    """
+    test_case = TestCase(
+        id="premium-1",
+        test_type=TestCaseType.INVARIANT,
+        title="Premium customer stays allowed under the new exception",
+        scenario="A premium customer requests a return on day 20 after delivery.",
+        source_rule="Premium Customer Return Window",
+        expected_old_behavior="Allowed under the general 30-day rule.",
+        expected_new_behavior="Allowed under the new premium-customer exception.",
+        expected_old_decision=Decision.ALLOW,
+        expected_new_decision=Decision.ALLOW,
+        rationale="A new exception was added specifically to preserve this decision.",
+    )
+    assert test_case.test_type == TestCaseType.INVARIANT
+
+
 # --- Stub provider behavior ----------------------------------------------
 
 
@@ -141,13 +202,13 @@ def test_stub_provider_generates_affected_and_invariant_cases() -> None:
 
     affected = [tc for tc in parsed.test_cases if tc.test_type == TestCaseType.AFFECTED]
     invariant = [tc for tc in parsed.test_cases if tc.test_type == TestCaseType.INVARIANT]
-    assert len(affected) == 2
-    assert len(invariant) == 1
+    assert len(affected) == 1
+    assert len(invariant) == 2
 
     for case in affected:
-        assert case.expected_old_behavior != case.expected_new_behavior
+        assert case.expected_old_decision != case.expected_new_decision
     for case in invariant:
-        assert case.expected_old_behavior == case.expected_new_behavior
+        assert case.expected_old_decision == case.expected_new_decision
 
 
 # --- Service layer ---------------------------------------------------------
@@ -229,6 +290,8 @@ def test_endpoint_success_with_stub_provider() -> None:
             "source_rule",
             "expected_old_behavior",
             "expected_new_behavior",
+            "expected_old_decision",
+            "expected_new_decision",
             "rationale",
         }
 

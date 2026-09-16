@@ -96,12 +96,14 @@ class StubLLMProvider(LLMProvider):
                 source_rule="Standard Return Window",
                 expected_old_behavior="Return is allowed (within the 30-day window).",
                 expected_new_behavior="Return is denied (outside the 14-day window).",
+                expected_old_decision=Decision.ALLOW,
+                expected_new_decision=Decision.DENY,
                 rationale="The standard return window was shortened from 30 to 14 days.",
             ),
             TestCase(
-                id="affected-2",
-                test_type=TestCaseType.AFFECTED,
-                title="Premium customer return on day 20 uses the new premium exception",
+                id="invariant-2",
+                test_type=TestCaseType.INVARIANT,
+                title="Premium customer return on day 20 stays allowed under the new exception",
                 scenario="A premium customer requests a return on day 20 after delivery.",
                 source_rule="Premium Customer Return Window",
                 expected_old_behavior=(
@@ -111,9 +113,14 @@ class StubLLMProvider(LLMProvider):
                 expected_new_behavior=(
                     "Return is allowed under the new premium-customer 30-day exception."
                 ),
+                expected_old_decision=Decision.ALLOW,
+                expected_new_decision=Decision.ALLOW,
                 rationale=(
-                    "A new premium-customer exception preserves a 30-day window that "
-                    "no longer applies to standard customers."
+                    "The new premium-customer exception was added specifically to keep "
+                    "this decision unchanged (ALLOW) even though the general standard-"
+                    "customer window was shortened elsewhere in the policy. The rule text "
+                    "changed, but the observable decision must not — that makes this an "
+                    "INVARIANT case, not an AFFECTED one."
                 ),
             ),
             TestCase(
@@ -127,6 +134,8 @@ class StubLLMProvider(LLMProvider):
                 source_rule="Damaged Product Exchange Window",
                 expected_old_behavior="Exchange is allowed (within the 60-day damaged-item window).",
                 expected_new_behavior="Exchange is allowed (within the 60-day damaged-item window).",
+                expected_old_decision=Decision.ALLOW,
+                expected_new_decision=Decision.ALLOW,
                 rationale="The damaged-item exchange rule was not touched by the policy update.",
             ),
         ]

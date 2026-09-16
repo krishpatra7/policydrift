@@ -1,15 +1,16 @@
-from enum import Enum
-
 from pydantic import BaseModel, Field
 
+from app.models.decision import Decision
 from app.models.policy import PolicyPairRequest
 from app.models.test_case import TestCase
 
-
-class Decision(str, Enum):
-    ALLOW = "ALLOW"
-    DENY = "DENY"
-    UNKNOWN = "UNKNOWN"
+__all__ = [
+    "Decision",
+    "PolicyExecutionResult",
+    "ExecuteTestsRequest",
+    "TestExecutionResult",
+    "ExecuteTestsResponse",
+]
 
 
 class PolicyExecutionResult(BaseModel):
