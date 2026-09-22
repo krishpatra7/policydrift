@@ -1,6 +1,6 @@
 # PolicyDrift API
 
-Python FastAPI backend for PolicyDrift. It does not yet persist to PostgreSQL or connect to the React frontend.
+Python FastAPI backend for PolicyDrift. It persists completed evaluation runs to PostgreSQL (Phase 6) but does not yet connect to the React frontend.
 
 ## Setup
 
@@ -35,6 +35,42 @@ cp .env.example .env
 
 Keep `LLM_PROVIDER=stub` for local development. Leave `LLM_API_KEY` empty. Do not commit `.env` or real credentials.
 
+## PostgreSQL setup (Phase 6 persistence)
+
+The API persists completed evaluation runs to PostgreSQL via SQLAlchemy 2.x + psycopg (v3), with Alembic managing schema migrations. See **Why this stack** below.
+
+Start a local PostgreSQL with the provided compose file:
+
+```bash
+docker compose up -d
+```
+
+This runs `postgres:16` with database `policydrift`, user `policydrift`, password `policydrift` (LOCAL DEVELOPMENT ONLY — never used outside your machine), matching the default `DATABASE_URL` baked into `app/core/config.py` and documented in `.env.example`:
+
+```
+DATABASE_URL=postgresql+psycopg://policydrift:policydrift@localhost:5432/policydrift
+```
+
+Override `DATABASE_URL` in your own `.env` if you're pointing at a different database. `backend/.env` is never read or modified by tooling other than your own edits.
+
+Apply migrations:
+
+```bash
+alembic upgrade head
+```
+
+Stop Postgres:
+
+```bash
+docker compose down
+```
+
+Add `-v` to also delete the local data volume (`docker compose down -v`).
+
+### Why this stack
+
+SQLAlchemy 2.x + Alembic + psycopg is the standard, well-supported combination for a FastAPI + PostgreSQL project — nothing in the existing Phase 1-5 code (plain Pydantic models, provider-pattern services) suggested a different fit. SQLAlchemy's dialect-agnostic `Uuid` and `JSON` column types are what let the same ORM models run against both PostgreSQL (native `UUID`/`JSONB`) in development/production and SQLite in tests, without a translation layer.
+
 ## Run the API
 
 From `backend`:
@@ -48,6 +84,10 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 - Test-case generation: `POST http://127.0.0.1:8000/api/test-cases`
 - Test execution: `POST http://127.0.0.1:8000/api/execute-tests`
 - Regression classification: `POST http://127.0.0.1:8000/api/classify-regressions`
+- Persist a run: `POST http://127.0.0.1:8000/api/runs`
+- Run history: `GET http://127.0.0.1:8000/api/runs`
+- Run detail: `GET http://127.0.0.1:8000/api/runs/{run_id}`
+- Delete a run: `DELETE http://127.0.0.1:8000/api/runs/{run_id}`
 - Interactive docs: `http://127.0.0.1:8000/docs`
 
 ## Tests
@@ -58,7 +98,7 @@ From `backend`:
 pytest
 ```
 
-Tests mock any non-stub provider and must not call a paid API.
+Tests mock any non-stub provider and must not call a paid API. Run-persistence tests use a fresh in-memory SQLite database per test (see `tests/conftest.py`'s `db_session` fixture) instead of a real PostgreSQL server — see **Test database behavior** below.
 
 ## Policy diff providers
 
@@ -213,3 +253,56 @@ Steps 4 and 5 apply the same match/match outcome under a different name dependin
 - an execution's `test_case_id` is duplicated,
 - an execution references a `test_case_id` that is not in `test_cases`,
 - a `test_case` has no matching execution.
+
+## Run persistence (Phase 6)
+
+Everything above disappears after the HTTP response — Phase 6 adds a durable concept of a PolicyDrift **run**: one complete comparison/evaluation session (old/new policy, detected changes, generated test cases, executions, and regression results), persisted relationally in PostgreSQL.
+
+This phase does **not** invoke the OpenAI pipeline automatically. It persists results the caller already produced from `/api/policy-diff`, `/api/test-cases`, `/api/execute-tests`, and `/api/classify-regressions`.
+
+### Data model
+
+```
+EvaluationRun (1) ──< (N) PolicyChangeRecord
+EvaluationRun (1) ──< (N) TestCaseRecord ──1:1── ExecutionRecord
+                                          └─1:1── RegressionResultRecord
+```
+
+- **EvaluationRun** — `id` (UUID), `name`, `old_policy`, `new_policy`, `status`, `created_at`/`updated_at`, and denormalized summary counters (`total_tests`, `passed_tests`, `unexpected_regressions`, `regression_rate`, etc.) copied from the regression summary at write time so the run-history list never has to join or aggregate.
+- **PolicyChangeRecord** — one row per detected policy change (`rule_name`, `change_type`, `old_text`/`new_text`, `impact`). `expected_affected_behaviors` is the one naturally list-shaped field, stored as JSONB (JSON on SQLite).
+- **TestCaseRecord** — one row per generated test case, carrying the *expected* old/new decisions. Unique on `(run_id, test_case_id)`.
+- **ExecutionRecord** — 1:1 with `TestCaseRecord`; the *observed* old/new decisions, explanations, and policy evidence.
+- **RegressionResultRecord** — 1:1 with `TestCaseRecord`; classification, `passed`, `reason`, and observed decisions. It does not re-store the expected decisions or `test_type` already owned by `TestCaseRecord` — each fact is stored once and joined on read.
+
+In plain English: each run is one row with four kinds of children hanging off it — what changed in the policy, what tests were generated to probe those changes, what the AI agent actually did under each policy version, and how that observed behavior was judged. Nothing is duplicated between tables; the API layer (not the schema) reconstitutes a full run into the same shapes the live pipeline endpoints already return.
+
+### Endpoints
+
+- **`POST /api/runs`** — persists one complete run transactionally. Body: `{ name?, old_policy, new_policy, policy_changes, test_cases, executions, regression }` (the last four are the response shapes of the corresponding Phase 1-5 endpoints). Returns `{ id, created_at, status, summary }`.
+- **`GET /api/runs`** — lightweight run history, newest first: `id`, `name`, `status`, timestamps, `policy_change_count`, and summary counters. No policy documents or nested records.
+- **`GET /api/runs/{run_id}`** — full detail: `old_policy`, `new_policy`, `policy_changes`, `test_cases`, `executions`, and `regression` (results + summary) — the same Pydantic shapes as the live endpoints. `404` for an unknown ID.
+- **`DELETE /api/runs/{run_id}`** — deletes a run and its children (cascade). `204` on success, `404` if not found.
+
+### Transaction flow
+
+`RunService.create_run` (`app/services/run_service.py`) builds the entire ORM object graph in memory — the `EvaluationRun` plus its `PolicyChangeRecord` and `TestCaseRecord` (with nested `ExecutionRecord`/`RegressionResultRecord`) children, wired via SQLAlchemy relationships — then calls `session.add(run)` once and `session.commit()` once. SQLAlchemy flushes every row for every table in that single transaction, so either all of it lands or none of it does: if `commit()` raises (any `SQLAlchemyError`), the service rolls back and raises `RunPersistenceError`, which a FastAPI exception handler in `app/main.py` turns into a `500` — no partial run is ever left behind. Before any of that, `RunCreateRequest` (Pydantic) validates cross-references between `test_cases`, `executions`, and `regression.results` (duplicate/unknown/missing IDs) and rejects with `422` before touching the database at all.
+
+### Test database behavior
+
+Automated tests never require a real PostgreSQL server. `tests/conftest.py`'s `db_session` fixture spins up a fresh **in-memory SQLite** database per test, creates all tables from the same SQLAlchemy models used against PostgreSQL, and overrides the `get_db` FastAPI dependency for the duration of that test. This is possible because the ORM models use SQLAlchemy's dialect-agnostic `Uuid` and `JSON`/`JSONB`-with-SQLite-variant column types rather than PostgreSQL-only types. SQLite-backed tests verify the relational structure, transaction rollback, and API contract; they do not prove PostgreSQL-specific behavior (e.g. native `UUID`/`JSONB` storage, `ON DELETE CASCADE` enforced by the database itself rather than by the ORM). Run `alembic upgrade head` against a real PostgreSQL instance to validate the migration itself.
+
+### Local development commands
+
+```bash
+# start Postgres
+docker compose up -d
+
+# run migrations
+alembic upgrade head
+
+# start the API
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+# stop Postgres
+docker compose down
+```

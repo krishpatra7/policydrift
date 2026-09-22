@@ -27,8 +27,10 @@ class Settings(BaseSettings):
     llm_model: str | None = Field(default=None, validation_alias=AliasChoices("LLM_MODEL"))
     llm_api_key: str | None = Field(default=None, validation_alias=AliasChoices("LLM_API_KEY"))
 
-    # Reserved for later phases — do not use real credentials in committed files.
-    database_url: str | None = None
+    # Local-development default matches docker-compose.yml's postgres service.
+    # Override via the DATABASE_URL env var for any other environment; never
+    # put real credentials in committed files.
+    database_url: str = "postgresql+psycopg://policydrift:policydrift@localhost:5432/policydrift"
 
     @property
     def cors_origin_list(self) -> list[str]:
