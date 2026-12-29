@@ -1,36 +1,17 @@
-import type { DiffLine, Policy, PolicyChange, PolicyDiff, PolicyVersion } from "@/types/policyDrift";
-import { policies, policyChanges, policyVersions } from "./mockData";
+export type DiffLineType = "unchanged" | "added" | "removed" | "modified";
 
-export function getPolicies(): Policy[] {
-  return policies;
+export interface DiffLine {
+  type: DiffLineType;
+  oldLineNumber: number | null;
+  newLineNumber: number | null;
+  oldText: string | null;
+  newText: string | null;
 }
 
-export function getPolicyById(id: string): Policy | undefined {
-  return policies.find((p) => p.id === id);
-}
-
-export function getPolicyVersions(policyId: string): PolicyVersion[] {
-  return policyVersions
-    .filter((v) => v.policyId === policyId)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-}
-
-export function getPolicyVersion(policyId: string, version: string): PolicyVersion | undefined {
-  return policyVersions.find((v) => v.policyId === policyId && v.version === version);
-}
-
-export function getPolicyChanges(policyId: string, from: string, to: string): PolicyChange[] {
-  return policyChanges.filter(
-    (c) => c.policyId === policyId && c.fromVersion === from && c.toVersion === to,
-  );
-}
-
-export function getAllPolicyChanges(): PolicyChange[] {
-  return policyChanges;
-}
-
-/** Simple LCS line diff between two documents. */
-function diffLines(oldLines: string[], newLines: string[]): DiffLine[] {
+/** Line-level LCS diff between two full policy documents. */
+export function diffPolicyText(oldPolicy: string, newPolicy: string): DiffLine[] {
+  const oldLines = oldPolicy.split("\n");
+  const newLines = newPolicy.split("\n");
   const n = oldLines.length;
   const m = newLines.length;
   const table: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
@@ -98,7 +79,6 @@ function diffLines(oldLines: string[], newLines: string[]): DiffLine[] {
     j++;
   }
 
-  // Collapse adjacent removed/added pairs into a single "modified" row.
   const merged: DiffLine[] = [];
   for (let k = 0; k < out.length; k++) {
     const cur = out[k]!;
@@ -117,18 +97,4 @@ function diffLines(oldLines: string[], newLines: string[]): DiffLine[] {
     }
   }
   return merged;
-}
-
-export function getPolicyDiff(policyId: string, from: string, to: string): PolicyDiff | undefined {
-  const policy = getPolicyById(policyId);
-  const fromVersion = getPolicyVersion(policyId, from);
-  const toVersion = getPolicyVersion(policyId, to);
-  if (!policy || !fromVersion || !toVersion) return undefined;
-  return {
-    policy,
-    from: fromVersion,
-    to: toVersion,
-    changes: getPolicyChanges(policyId, from, to),
-    lines: diffLines(fromVersion.lines, toVersion.lines),
-  };
 }

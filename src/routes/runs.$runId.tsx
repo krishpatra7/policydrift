@@ -1,70 +1,103 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useState } from "react";
-import { RelevanceBadge, ResultBadge, RunStatusBadge } from "@/components/policydrift/badges";
-import { RegressionDetail } from "@/components/policydrift/RegressionDetail";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import {
+  ChangeTypeBadge,
+  ClassificationBadge,
+  DecisionBadge,
+  ImpactBadge,
+  PassFailBadge,
+  RunOutcomeBadge,
+  TestCaseTypeBadge,
+} from "@/components/policydrift/badges";
+import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/policydrift/QueryState";
+import { TestCaseInspector } from "@/components/policydrift/RegressionDetail";
 import { StatBlock } from "@/components/policydrift/MetricCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { getAgentById } from "@/services/agents";
-import { getPolicyById } from "@/services/policies";
-import { getRunById } from "@/services/runs";
-import { getTestCaseById, getTestSuiteById } from "@/services/testSuites";
-import type { TestResult } from "@/types/policyDrift";
+import { ApiError, apiErrorMessage } from "@/lib/api-client";
+import { computeRunOutcome } from "@/lib/runOutcome";
+import { useRunQuery } from "@/services/runs";
+import type { RegressionResult, TestCase, TestExecutionResult } from "@/types/api";
 
-type Filter = "all" | "expected" | "stable" | "regressions";
+type Filter = "all" | "affected" | "invariant" | "regressions" | "failed";
 
 export const Route = createFileRoute("/runs/$runId")({
   validateSearch: (search: Record<string, unknown>): { filter?: Filter } => ({
     filter: (search["filter"] as Filter | undefined) ?? "all",
   }),
-  loader: ({ params }) => {
-    if (!getRunById(params.runId)) throw notFound();
-    return null;
-  },
-  head: ({ params }) => {
-    const run = getRunById(params.runId);
-    const policy = run ? getPolicyById(run.policyId) : undefined;
-    const title = run
-      ? `${policy?.name} ${run.fromVersion} → ${run.toVersion} — Run Detail`
-      : "Run Detail";
-    const description = run
-      ? `${run.stats.totalCases} cases evaluated, ${run.stats.unexpectedRegressions} unexpected regressions, ${run.stats.preservationRate}% behavior preserved.`
-      : "Policy impact test run detail.";
-    return {
-      meta: [
-        { title: `${title} | PolicyDrift` },
-        { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-      ],
-    };
-  },
+  head: () => ({
+    meta: [{ title: "Run Detail — PolicyDrift" }],
+  }),
   component: RunDetail,
 });
 
 const filterTabs: Array<{ key: Filter; label: string }> = [
   { key: "all", label: "All" },
-  { key: "expected", label: "Expected changes" },
-  { key: "stable", label: "Stable" },
+  { key: "affected", label: "Affected" },
+  { key: "invariant", label: "Invariant" },
   { key: "regressions", label: "Unexpected regressions" },
+  { key: "failed", label: "Failed" },
 ];
+
+interface JoinedRow {
+  testCase: TestCase;
+  execution: TestExecutionResult;
+  regressionResult: RegressionResult;
+}
 
 function RunDetail() {
   const { runId } = Route.useParams();
   const { filter = "all" } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const run = getRunById(runId)!;
-  const policy = getPolicyById(run.policyId);
-  const agent = getAgentById(run.agentId);
-  const suite = getTestSuiteById(run.suiteId);
-  const [selected, setSelected] = useState<TestResult | null>(null);
+  const { data: run, isLoading, isError, error, refetch } = useRunQuery(runId);
+  const [selected, setSelected] = useState<JoinedRow | null>(null);
 
-  const results = run.results.filter((r) => {
-    if (filter === "expected")
-      return r.status === "EXPECTED_CHANGE_PASS" || r.status === "EXPECTED_CHANGE_FAIL";
-    if (filter === "stable") return r.status === "STABLE";
-    if (filter === "regressions") return r.status === "UNEXPECTED_REGRESSION";
+  const rows: JoinedRow[] = useMemo(() => {
+    if (!run) return [];
+    const executionsById = new Map(run.executions.map((e) => [e.test_case_id, e]));
+    const resultsById = new Map(run.regression.results.map((r) => [r.test_case_id, r]));
+    return run.test_cases
+      .map((testCase) => {
+        const execution = executionsById.get(testCase.id);
+        const regressionResult = resultsById.get(testCase.id);
+        if (!execution || !regressionResult) return null;
+        return { testCase, execution, regressionResult };
+      })
+      .filter((r): r is JoinedRow => r !== null);
+  }, [run]);
+
+  const filteredRows = rows.filter((r) => {
+    if (filter === "affected") return r.testCase.test_type === "AFFECTED";
+    if (filter === "invariant") return r.testCase.test_type === "INVARIANT";
+    if (filter === "regressions")
+      return r.regressionResult.classification === "UNEXPECTED_REGRESSION";
+    if (filter === "failed") return !r.regressionResult.passed;
     return true;
   });
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-7xl">
+        <LoadingBlock label="Loading run…" />
+      </div>
+    );
+  }
+
+  if (isError || !run) {
+    const notFound = error instanceof ApiError && error.status === 404;
+    return (
+      <div className="mx-auto max-w-7xl space-y-4">
+        <Link to="/runs" className="text-xs text-info-bright hover:underline">
+          ← Run history
+        </Link>
+        <ErrorBlock
+          message={notFound ? `Run ${runId} was not found.` : apiErrorMessage(error)}
+          onRetry={notFound ? undefined : () => void refetch()}
+        />
+      </div>
+    );
+  }
+
+  const outcome = computeRunOutcome(run.regression.summary);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -73,15 +106,15 @@ function RunDetail() {
           <Link to="/runs" className="text-xs text-info-bright hover:underline">
             ← Run history
           </Link>
-          <h1 className="mt-2 font-mono text-2xl font-semibold tracking-tight text-foreground">
-            {policy?.name} {run.fromVersion} → {run.toVersion}
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
+            {run.name ?? "Untitled run"}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {agent?.name} · <span className="font-mono">{agent?.model}</span> · {suite?.name} ·{" "}
+            {new Date(run.created_at).toLocaleString("en-GB")} ·{" "}
             <span className="font-mono">{run.id}</span>
           </p>
         </div>
-        <RunStatusBadge status={run.status} />
+        <RunOutcomeBadge label={outcome.label} tone={outcome.tone} />
       </header>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -89,21 +122,29 @@ function RunDetail() {
           label="Expected changes"
           items={[
             {
-              label: "Passed",
-              value: run.stats.expectedChangePass,
+              label: "Expected changes",
+              value: run.regression.summary.expected_changes,
               tone: "text-success-bright",
             },
-            { label: "Failed", value: run.stats.expectedChangeFail, tone: "text-warning-bright" },
+            {
+              label: "Stable",
+              value: run.regression.summary.stable_behaviors,
+              tone: "text-foreground",
+            },
           ]}
         />
         <StatBlock
-          label="Unaffected behavior"
+          label="Failures"
           items={[
-            { label: "Stable", value: run.stats.stable, tone: "text-foreground" },
             {
-              label: "Unexpected changes",
-              value: run.stats.unexpectedRegressions,
+              label: "Unexpected regressions",
+              value: run.regression.summary.unexpected_regressions,
               tone: "text-danger-bright",
+            },
+            {
+              label: "Pre-existing failures",
+              value: run.regression.summary.pre_existing_failures,
+              tone: "text-warning-bright",
             },
           ]}
         />
@@ -111,22 +152,77 @@ function RunDetail() {
           label="Overall"
           items={[
             {
-              label: "Regressions",
-              value: run.stats.unexpectedRegressions + run.stats.expectedChangeFail,
-              tone: "text-danger-bright",
+              label: "Passed / total",
+              value: `${run.regression.summary.passed_tests}/${run.regression.summary.total_tests}`,
+              tone: "text-foreground",
             },
             {
-              label: "Preservation",
-              value: `${run.stats.preservationRate}%`,
+              label: "Regression rate",
+              value: `${Math.round(run.regression.summary.regression_rate * 1000) / 10}%`,
               tone: "text-info-bright",
             },
           ]}
         />
       </div>
 
-      <p className="rounded-lg border border-border bg-surface px-4 py-3 text-sm text-secondary-foreground">
-        {run.summary}
-      </p>
+      {run.policy_changes.length > 0 ? (
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            Policy changes
+          </h2>
+          {run.policy_changes.map((change, idx) => (
+            <div
+              key={`${change.rule_name}-${idx}`}
+              className="rounded-xl border border-border bg-card"
+            >
+              <div className="flex flex-wrap items-center gap-3 border-b border-border bg-surface px-5 py-3">
+                <span className="font-mono text-xs text-muted-foreground">Change #{idx + 1}</span>
+                <ChangeTypeBadge type={change.change_type} />
+                <span className="text-sm font-semibold text-foreground">{change.rule_name}</span>
+                <span className="ml-auto">
+                  <ImpactBadge impact={change.impact} />
+                </span>
+              </div>
+              <div className="grid gap-5 px-5 py-4 lg:grid-cols-2">
+                <div className="space-y-3">
+                  {change.old_text ? (
+                    <div className="rounded-md border border-danger-bright/25 bg-danger/10 p-3">
+                      <div className="text-[10px] uppercase tracking-wide text-danger-bright">
+                        Old
+                      </div>
+                      <p className="mt-1 font-mono text-xs text-secondary-foreground">
+                        {change.old_text}
+                      </p>
+                    </div>
+                  ) : null}
+                  {change.new_text ? (
+                    <div className="rounded-md border border-success-bright/25 bg-success/10 p-3">
+                      <div className="text-[10px] uppercase tracking-wide text-success-bright">
+                        New
+                      </div>
+                      <p className="mt-1 font-mono text-xs text-secondary-foreground">
+                        {change.new_text}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+                <div>
+                  <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                    Expected affected behaviors
+                  </div>
+                  <ul className="mt-2 space-y-1.5">
+                    {change.expected_affected_behaviors.map((b) => (
+                      <li key={b} className="text-sm text-secondary-foreground">
+                        {b}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         {filterTabs.map((t) => (
@@ -146,56 +242,57 @@ function RunDetail() {
 
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px] text-sm">
+          <table className="w-full min-w-[1150px] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                 <th className="px-5 py-2.5 font-medium">Test case</th>
-                <th className="px-3 py-2.5 font-medium">Category</th>
-                <th className="px-3 py-2.5 font-medium">Relevance</th>
-                <th className="px-3 py-2.5 font-medium">Old behavior</th>
-                <th className="px-3 py-2.5 font-medium">Expected new</th>
-                <th className="px-3 py-2.5 font-medium">Actual new</th>
+                <th className="px-3 py-2.5 font-medium">Type</th>
+                <th className="px-3 py-2.5 font-medium">Old: expected → observed</th>
+                <th className="px-3 py-2.5 font-medium">New: expected → observed</th>
+                <th className="px-3 py-2.5 font-medium">Classification</th>
                 <th className="px-5 py-2.5 font-medium">Result</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {results.map((r) => {
-                const tc = getTestCaseById(r.testCaseId);
+              {filteredRows.map((row) => {
                 const isRegression =
-                  r.status === "UNEXPECTED_REGRESSION" || r.status === "EXPECTED_CHANGE_FAIL";
+                  row.regressionResult.classification === "UNEXPECTED_REGRESSION";
                 return (
                   <tr
-                    key={r.id}
-                    onClick={() => setSelected(r)}
+                    key={row.testCase.id}
+                    onClick={() => setSelected(row)}
                     className={`cursor-pointer transition-colors hover:bg-surface ${
                       isRegression ? "bg-danger/5" : ""
                     }`}
                   >
                     <td className="px-5 py-3">
-                      <div className="font-medium text-foreground">{tc?.name}</div>
+                      <div className="font-medium text-foreground">{row.testCase.title}</div>
                       <div className="font-mono text-[11px] text-muted-foreground">
-                        {r.testCaseId}
+                        {row.testCase.source_rule}
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-secondary-foreground">{tc?.category}</td>
                     <td className="px-3 py-3">
-                      <RelevanceBadge affected={r.policyRelevance === "AFFECTED"} />
+                      <TestCaseTypeBadge type={row.testCase.test_type} />
                     </td>
-                    <td className="max-w-[220px] px-3 py-3 text-xs text-muted-foreground">
-                      {r.oldBehavior}
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <DecisionBadge decision={row.testCase.expected_old_decision} />
+                        <span className="text-muted-foreground">→</span>
+                        <DecisionBadge decision={row.execution.old_policy_result.decision} />
+                      </div>
                     </td>
-                    <td className="max-w-[220px] px-3 py-3 text-xs text-secondary-foreground">
-                      {r.expectedNewBehavior}
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <DecisionBadge decision={row.testCase.expected_new_decision} />
+                        <span className="text-muted-foreground">→</span>
+                        <DecisionBadge decision={row.execution.new_policy_result.decision} />
+                      </div>
                     </td>
-                    <td
-                      className={`max-w-[220px] px-3 py-3 text-xs ${
-                        isRegression ? "text-danger-bright" : "text-secondary-foreground"
-                      }`}
-                    >
-                      {r.actualNewBehavior}
+                    <td className="px-3 py-3">
+                      <ClassificationBadge classification={row.regressionResult.classification} />
                     </td>
                     <td className="px-5 py-3">
-                      <ResultBadge status={r.status} />
+                      <PassFailBadge passed={row.regressionResult.passed} />
                     </td>
                   </tr>
                 );
@@ -203,11 +300,7 @@ function RunDetail() {
             </tbody>
           </table>
         </div>
-        {results.length === 0 ? (
-          <p className="px-5 py-12 text-center text-sm text-muted-foreground">
-            No test results in this view.
-          </p>
-        ) : null}
+        {filteredRows.length === 0 ? <EmptyBlock>No test results in this view.</EmptyBlock> : null}
       </div>
 
       <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
@@ -217,7 +310,14 @@ function RunDetail() {
               Behavior inspector
             </DialogTitle>
           </DialogHeader>
-          {selected ? <RegressionDetail run={run} result={selected} /> : null}
+          {selected ? (
+            <TestCaseInspector
+              testCase={selected.testCase}
+              oldResult={selected.execution.old_policy_result}
+              newResult={selected.execution.new_policy_result}
+              regressionResult={selected.regressionResult}
+            />
+          ) : null}
         </DialogContent>
       </Dialog>
     </div>

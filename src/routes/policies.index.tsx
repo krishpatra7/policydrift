@@ -1,6 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChangeTypeBadge, ImpactBadge } from "@/components/policydrift/badges";
-import { getAllPolicyChanges, getPolicies, getPolicyVersions } from "@/services/policies";
+import { FileDiff } from "lucide-react";
+import { RunOutcomeBadge } from "@/components/policydrift/badges";
+import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/policydrift/QueryState";
+import { apiErrorMessage } from "@/lib/api-client";
+import { computeRunOutcome } from "@/lib/runOutcome";
+import { sortRunsByNewest, useRunsQuery } from "@/services/runs";
 
 export const Route = createFileRoute("/policies/")({
   head: () => ({
@@ -8,13 +12,12 @@ export const Route = createFileRoute("/policies/")({
       { title: "Policy Changes — PolicyDrift" },
       {
         name: "description",
-        content:
-          "Browse governed business policies, their versions and the semantic rule changes detected between them.",
+        content: "Every policy change set detected across your persisted evaluation runs.",
       },
       { property: "og:title", content: "Policy Changes — PolicyDrift" },
       {
         property: "og:description",
-        content: "Governed policies, versions and detected semantic rule changes.",
+        content: "Semantic policy changes detected across evaluation runs.",
       },
     ],
   }),
@@ -22,78 +25,75 @@ export const Route = createFileRoute("/policies/")({
 });
 
 function PoliciesPage() {
-  const policies = getPolicies();
-  const changes = getAllPolicyChanges();
+  const { data, isLoading, isError, error, refetch } = useRunsQuery();
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Policy Changes</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Every governed business policy, its published versions and the semantic changes
-          PolicyDrift extracted.
+          Each evaluation run captures one old → new policy comparison and the semantic changes
+          PolicyDrift extracted from it.
         </p>
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {policies.map((policy) => {
-          const versions = getPolicyVersions(policy.id);
-          const from = versions[0]?.version ?? policy.latestVersion;
-          const policyChanges = changes.filter((c) => c.policyId === policy.id);
-          return (
-            <div key={policy.id} className="rounded-xl border border-border bg-card">
-              <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
-                <div>
-                  <h2 className="text-base font-semibold text-foreground">{policy.name}</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {policy.domain} · owner {policy.owner}
-                  </p>
-                </div>
-                <span className="rounded border border-border bg-surface px-2 py-1 font-mono text-[11px] text-secondary-foreground">
-                  {from} → {policy.latestVersion}
-                </span>
-              </div>
-              <div className="space-y-3 px-5 py-4">
-                <p className="text-sm text-secondary-foreground">{policy.description}</p>
-                <div className="space-y-2">
-                  {policyChanges.length === 0 ? (
-                    <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-                      No semantic changes detected between published versions.
-                    </p>
-                  ) : (
-                    policyChanges.map((c) => (
-                      <div
-                        key={c.id}
-                        className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-3 py-2"
-                      >
-                        <ChangeTypeBadge type={c.type} />
-                        <span className="font-mono text-xs text-muted-foreground">{c.ruleRef}</span>
-                        <span className="text-sm text-foreground">{c.title}</span>
-                        <span className="ml-auto">
-                          <ImpactBadge impact={c.impact} />
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center justify-between border-t border-border px-5 py-3">
-                <span className="text-xs text-muted-foreground">
-                  {policy.versionCount} versions · updated{" "}
-                  {new Date(policy.updatedAt).toLocaleDateString("en-GB")}
-                </span>
-                <Link
-                  to="/policies/$policyId"
-                  params={{ policyId: policy.id }}
-                  className="text-xs text-info-bright hover:underline"
-                >
-                  View change detail
-                </Link>
-              </div>
+      {isLoading ? (
+        <LoadingBlock label="Loading policy changes…" />
+      ) : isError ? (
+        <ErrorBlock message={apiErrorMessage(error)} onRetry={() => void refetch()} />
+      ) : (
+        <PoliciesList runs={sortRunsByNewest(data ?? [])} />
+      )}
+    </div>
+  );
+}
+
+function PoliciesList({ runs }: { runs: ReturnType<typeof sortRunsByNewest> }) {
+  if (runs.length === 0) {
+    return (
+      <EmptyBlock>
+        No runs yet.{" "}
+        <Link to="/new-test" className="text-info-bright hover:underline">
+          Start a new policy test
+        </Link>{" "}
+        to detect your first policy change.
+      </EmptyBlock>
+    );
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      {runs.map((run) => {
+        const outcome = computeRunOutcome(run);
+        return (
+          <Link
+            key={run.id}
+            to="/policies/$runId"
+            params={{ runId: run.id }}
+            className="group rounded-xl border border-border bg-card p-5 transition-colors hover:border-border-strong"
+          >
+            <div className="flex items-center gap-2">
+              <FileDiff className="size-4 text-info-bright" />
+              <span className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+                {new Date(run.created_at).toLocaleDateString("en-GB")}
+              </span>
+              <span className="ml-auto">
+                <RunOutcomeBadge label={outcome.label} tone={outcome.tone} />
+              </span>
             </div>
-          );
-        })}
-      </div>
+            <h2 className="mt-3 text-base font-semibold text-foreground group-hover:text-info-bright">
+              {run.name ?? "Untitled run"}
+            </h2>
+            <div className="mt-4 flex items-center gap-4 font-mono text-xs text-muted-foreground">
+              <span className="text-foreground">{run.policy_change_count} changes</span>
+              <span>{run.total_tests} cases evaluated</span>
+              <span className={run.unexpected_regressions > 0 ? "text-danger-bright" : ""}>
+                {run.unexpected_regressions} regressions
+              </span>
+            </div>
+          </Link>
+        );
+      })}
     </div>
   );
 }

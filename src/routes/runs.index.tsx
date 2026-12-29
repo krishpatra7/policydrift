@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { RunStatusBadge } from "@/components/policydrift/badges";
-import { getAgentById } from "@/services/agents";
-import { getPolicyById } from "@/services/policies";
-import { getRuns } from "@/services/runs";
-import type { RunStatus } from "@/types/policyDrift";
+import { useMemo, useState } from "react";
+import { RunOutcomeBadge } from "@/components/policydrift/badges";
+import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/policydrift/QueryState";
+import { apiErrorMessage } from "@/lib/api-client";
+import { computeRunOutcome, type RunOutcomeTone } from "@/lib/runOutcome";
+import { sortRunsByNewest, useRunsQuery } from "@/services/runs";
 
 export const Route = createFileRoute("/runs/")({
   head: () => ({
@@ -13,34 +13,38 @@ export const Route = createFileRoute("/runs/")({
       {
         name: "description",
         content:
-          "Searchable history of every policy impact test run, with deploy safety status, regressions and preservation rates.",
+          "Searchable history of every policy impact test run, with outcome, regressions and pass rate.",
       },
       { property: "og:title", content: "Run History — PolicyDrift" },
       {
         property: "og:description",
-        content: "Every policy impact test run with status, regressions and preservation rate.",
+        content: "Every policy impact test run with outcome, regressions and pass rate.",
       },
     ],
   }),
   component: RunsPage,
 });
 
-const filters: Array<{ key: RunStatus | "ALL"; label: string }> = [
+const outcomeFilters: Array<{ key: RunOutcomeTone | "ALL"; label: string }> = [
   { key: "ALL", label: "All" },
-  { key: "SAFE_TO_DEPLOY", label: "Safe to deploy" },
-  { key: "REVIEW_REQUIRED", label: "Review required" },
-  { key: "REGRESSION_DETECTED", label: "Regression detected" },
-  { key: "RUNNING", label: "Running" },
+  { key: "success", label: "All tests passed" },
+  { key: "warning", label: "Review required" },
+  { key: "danger", label: "Regressions detected" },
 ];
 
 function RunsPage() {
-  const [status, setStatus] = useState<RunStatus | "ALL">("ALL");
+  const { data, isLoading, isError, error, refetch } = useRunsQuery();
+  const [outcome, setOutcome] = useState<RunOutcomeTone | "ALL">("ALL");
   const [query, setQuery] = useState("");
-  const runs = getRuns().filter((r) => {
-    if (status !== "ALL" && r.status !== status) return false;
-    const haystack = `${r.id} ${getPolicyById(r.policyId)?.name} ${getAgentById(r.agentId)?.name}`;
-    return haystack.toLowerCase().includes(query.toLowerCase());
-  });
+
+  const runs = useMemo(() => {
+    const sorted = sortRunsByNewest(data ?? []);
+    return sorted.filter((r) => {
+      if (outcome !== "ALL" && computeRunOutcome(r).tone !== outcome) return false;
+      const haystack = `${r.id} ${r.name ?? ""}`.toLowerCase();
+      return haystack.includes(query.toLowerCase());
+    });
+  }, [data, outcome, query]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -51,100 +55,112 @@ function RunsPage() {
         </p>
       </header>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {filters.map((f) => (
-          <button
-            key={f.key}
-            onClick={() => setStatus(f.key)}
-            className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
-              status === f.key
-                ? "border-info-bright/40 bg-info/15 text-info-bright"
-                : "border-border bg-surface text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search runs, policies, agents…"
-          className="ml-auto h-8 w-64 rounded-md border border-border bg-surface px-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-info-bright focus:outline-none"
-        />
-      </div>
+      {isLoading ? (
+        <LoadingBlock label="Loading runs…" />
+      ) : isError ? (
+        <ErrorBlock message={apiErrorMessage(error)} onRetry={() => void refetch()} />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            {outcomeFilters.map((f) => (
+              <button
+                key={f.key}
+                onClick={() => setOutcome(f.key)}
+                className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
+                  outcome === f.key
+                    ? "border-info-bright/40 bg-info/15 text-info-bright"
+                    : "border-border bg-surface text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search runs…"
+              className="ml-auto h-8 w-64 rounded-md border border-border bg-surface px-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-info-bright focus:outline-none"
+            />
+          </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1000px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                <th className="px-5 py-2.5 font-medium">Run</th>
-                <th className="px-3 py-2.5 font-medium">Policy</th>
-                <th className="px-3 py-2.5 font-medium">Versions</th>
-                <th className="px-3 py-2.5 font-medium">Agent</th>
-                <th className="px-3 py-2.5 text-right font-medium">Cases</th>
-                <th className="px-3 py-2.5 text-right font-medium">Regressions</th>
-                <th className="px-3 py-2.5 text-right font-medium">Preservation</th>
-                <th className="px-3 py-2.5 font-medium">Status</th>
-                <th className="px-5 py-2.5 font-medium">Started</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {runs.map((r) => (
-                <tr key={r.id} className="transition-colors hover:bg-surface">
-                  <td className="px-5 py-3">
-                    <Link
-                      to="/runs/$runId"
-                      params={{ runId: r.id }}
-                      className="font-mono text-xs text-info-bright hover:underline"
-                    >
-                      {r.id}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-3 text-foreground">{getPolicyById(r.policyId)?.name}</td>
-                  <td className="px-3 py-3 font-mono text-xs text-muted-foreground">
-                    {r.fromVersion} → {r.toVersion}
-                  </td>
-                  <td className="px-3 py-3 text-secondary-foreground">
-                    {getAgentById(r.agentId)?.name}
-                  </td>
-                  <td className="px-3 py-3 text-right font-mono tabular-nums">
-                    {r.stats.totalCases}
-                  </td>
-                  <td
-                    className={`px-3 py-3 text-right font-mono tabular-nums ${
-                      r.stats.unexpectedRegressions > 0
-                        ? "text-danger-bright"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    {r.stats.unexpectedRegressions}
-                  </td>
-                  <td className="px-3 py-3 text-right font-mono tabular-nums text-info-bright">
-                    {r.stats.preservationRate}%
-                  </td>
-                  <td className="px-3 py-3">
-                    <RunStatusBadge status={r.status} />
-                  </td>
-                  <td className="px-5 py-3 text-xs text-muted-foreground">
-                    {new Date(r.startedAt).toLocaleString("en-GB", {
-                      day: "2-digit",
-                      month: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {runs.length === 0 ? (
-          <p className="px-5 py-12 text-center text-sm text-muted-foreground">
-            No runs match these filters.
-          </p>
-        ) : null}
-      </div>
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1000px] text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                    <th className="px-5 py-2.5 font-medium">Run</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Changes</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Cases</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Passed</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Regressions</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Regression rate</th>
+                    <th className="px-3 py-2.5 font-medium">Outcome</th>
+                    <th className="px-5 py-2.5 font-medium">Created</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {runs.map((r) => {
+                    const runOutcome = computeRunOutcome(r);
+                    return (
+                      <tr key={r.id} className="transition-colors hover:bg-surface">
+                        <td className="px-5 py-3">
+                          <Link
+                            to="/runs/$runId"
+                            params={{ runId: r.id }}
+                            className="text-foreground hover:underline"
+                          >
+                            {r.name ?? "Untitled run"}
+                          </Link>
+                          <div className="font-mono text-[11px] text-muted-foreground">{r.id}</div>
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono tabular-nums">
+                          {r.policy_change_count}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono tabular-nums">
+                          {r.total_tests}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono tabular-nums text-success-bright">
+                          {r.passed_tests}
+                        </td>
+                        <td
+                          className={`px-3 py-3 text-right font-mono tabular-nums ${
+                            r.unexpected_regressions > 0
+                              ? "text-danger-bright"
+                              : "text-muted-foreground"
+                          }`}
+                        >
+                          {r.unexpected_regressions}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono tabular-nums text-info-bright">
+                          {Math.round(r.regression_rate * 1000) / 10}%
+                        </td>
+                        <td className="px-3 py-3">
+                          <RunOutcomeBadge label={runOutcome.label} tone={runOutcome.tone} />
+                        </td>
+                        <td className="px-5 py-3 text-xs text-muted-foreground">
+                          {new Date(r.created_at).toLocaleString("en-GB", {
+                            day: "2-digit",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {runs.length === 0 ? (
+              <EmptyBlock>
+                {(data ?? []).length === 0
+                  ? "No runs yet — start a new policy test to see it here."
+                  : "No runs match these filters."}
+              </EmptyBlock>
+            ) : null}
+          </div>
+        </>
+      )}
     </div>
   );
 }

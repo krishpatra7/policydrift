@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { workspace } from "@/services/mockData";
+import { API_BASE_URL } from "@/lib/api-client";
+import { workspace } from "@/lib/workspace";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -7,12 +8,12 @@ export const Route = createFileRoute("/settings")({
       { title: "Workspace Settings — PolicyDrift" },
       {
         name: "description",
-        content: "Configure evaluation defaults, drift thresholds and workspace details.",
+        content: "Local workspace and backend connection details.",
       },
       { property: "og:title", content: "Workspace Settings — PolicyDrift" },
       {
         property: "og:description",
-        content: "Configure evaluation defaults and drift thresholds.",
+        content: "Local workspace and backend connection details.",
       },
     ],
   }),
@@ -34,22 +35,21 @@ function SettingsPage() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Demo workspace configuration for policy-change evaluation.
+          Local workspace and backend connection details.
         </p>
       </header>
 
       <div className="divide-y divide-border rounded-xl border border-border bg-card">
         <Row label="Workspace" value={workspace.name} />
-        <Row label="Environment" value="evaluation / staging" />
-        <Row label="Drift threshold" value="preservation rate < 95% blocks deploy" />
-        <Row label="Regression severity" value="critical cases fail the run immediately" />
-        <Row label="Default evaluation model" value="gpt-4.1-mini" />
-        <Row label="Retention" value="90 days of run history" />
+        <Row label="Environment" value={workspace.plan} />
+        <Row label="Backend API base URL" value={API_BASE_URL} />
       </div>
 
       <div className="rounded-xl border border-border bg-surface p-5 text-sm text-muted-foreground">
-        This is a demonstration workspace. Runs, policies and agents are served from local mock
-        services.
+        Configure the backend URL via the <code className="font-mono">VITE_API_BASE_URL</code>{" "}
+        environment variable (see <code className="font-mono">.env.example</code>). Runs, policy
+        changes and test suites are fetched live from that backend — nothing on this page is mock
+        data.
       </div>
     </div>
   );
