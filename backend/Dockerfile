@@ -9,6 +9,10 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+# Migrations must ship with the image so `alembic upgrade head` can be run
+# in the container before/alongside startup.
+COPY alembic ./alembic
+COPY alembic.ini .
 
 EXPOSE 8000
 

@@ -13,12 +13,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as NewTestRouteImport } from './routes/new-test'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as PoliciesIndexRouteImport } from './routes/policies.index'
-import { Route as PoliciesPolicyIdRouteImport } from './routes/policies.$policyId'
+import { Route as PoliciesRunIdRouteImport } from './routes/policies.$runId'
 import { Route as RegressionsIndexRouteImport } from './routes/regressions.index'
 import { Route as RunsIndexRouteImport } from './routes/runs.index'
 import { Route as RunsRunIdRouteImport } from './routes/runs.$runId'
 import { Route as SuitesIndexRouteImport } from './routes/suites.index'
-import { Route as SuitesSuiteIdRouteImport } from './routes/suites.$suiteId'
+import { Route as SuitesRunIdRouteImport } from './routes/suites.$runId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,9 +40,9 @@ const PoliciesIndexRoute = PoliciesIndexRouteImport.update({
   path: '/policies/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PoliciesPolicyIdRoute = PoliciesPolicyIdRouteImport.update({
-  id: '/policies/$policyId',
-  path: '/policies/$policyId',
+const PoliciesRunIdRoute = PoliciesRunIdRouteImport.update({
+  id: '/policies/$runId',
+  path: '/policies/$runId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegressionsIndexRoute = RegressionsIndexRouteImport.update({
@@ -65,9 +65,9 @@ const SuitesIndexRoute = SuitesIndexRouteImport.update({
   path: '/suites/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SuitesSuiteIdRoute = SuitesSuiteIdRouteImport.update({
-  id: '/suites/$suiteId',
-  path: '/suites/$suiteId',
+const SuitesRunIdRoute = SuitesRunIdRouteImport.update({
+  id: '/suites/$runId',
+  path: '/suites/$runId',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -75,9 +75,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/new-test': typeof NewTestRoute
   '/settings': typeof SettingsRoute
-  '/policies/$policyId': typeof PoliciesPolicyIdRoute
+  '/policies/$runId': typeof PoliciesRunIdRoute
   '/runs/$runId': typeof RunsRunIdRoute
-  '/suites/$suiteId': typeof SuitesSuiteIdRoute
+  '/suites/$runId': typeof SuitesRunIdRoute
   '/policies/': typeof PoliciesIndexRoute
   '/regressions/': typeof RegressionsIndexRoute
   '/runs/': typeof RunsIndexRoute
@@ -87,9 +87,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/new-test': typeof NewTestRoute
   '/settings': typeof SettingsRoute
-  '/policies/$policyId': typeof PoliciesPolicyIdRoute
+  '/policies/$runId': typeof PoliciesRunIdRoute
   '/runs/$runId': typeof RunsRunIdRoute
-  '/suites/$suiteId': typeof SuitesSuiteIdRoute
+  '/suites/$runId': typeof SuitesRunIdRoute
   '/policies': typeof PoliciesIndexRoute
   '/regressions': typeof RegressionsIndexRoute
   '/runs': typeof RunsIndexRoute
@@ -100,9 +100,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/new-test': typeof NewTestRoute
   '/settings': typeof SettingsRoute
-  '/policies/$policyId': typeof PoliciesPolicyIdRoute
+  '/policies/$runId': typeof PoliciesRunIdRoute
   '/runs/$runId': typeof RunsRunIdRoute
-  '/suites/$suiteId': typeof SuitesSuiteIdRoute
+  '/suites/$runId': typeof SuitesRunIdRoute
   '/policies/': typeof PoliciesIndexRoute
   '/regressions/': typeof RegressionsIndexRoute
   '/runs/': typeof RunsIndexRoute
@@ -114,9 +114,9 @@ export interface FileRouteTypes {
     | '/'
     | '/new-test'
     | '/settings'
-    | '/policies/$policyId'
+    | '/policies/$runId'
     | '/runs/$runId'
-    | '/suites/$suiteId'
+    | '/suites/$runId'
     | '/policies/'
     | '/regressions/'
     | '/runs/'
@@ -126,9 +126,9 @@ export interface FileRouteTypes {
     | '/'
     | '/new-test'
     | '/settings'
-    | '/policies/$policyId'
+    | '/policies/$runId'
     | '/runs/$runId'
-    | '/suites/$suiteId'
+    | '/suites/$runId'
     | '/policies'
     | '/regressions'
     | '/runs'
@@ -138,9 +138,9 @@ export interface FileRouteTypes {
     | '/'
     | '/new-test'
     | '/settings'
-    | '/policies/$policyId'
+    | '/policies/$runId'
     | '/runs/$runId'
-    | '/suites/$suiteId'
+    | '/suites/$runId'
     | '/policies/'
     | '/regressions/'
     | '/runs/'
@@ -151,9 +151,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   NewTestRoute: typeof NewTestRoute
   SettingsRoute: typeof SettingsRoute
-  PoliciesPolicyIdRoute: typeof PoliciesPolicyIdRoute
+  PoliciesRunIdRoute: typeof PoliciesRunIdRoute
   RunsRunIdRoute: typeof RunsRunIdRoute
-  SuitesSuiteIdRoute: typeof SuitesSuiteIdRoute
+  SuitesRunIdRoute: typeof SuitesRunIdRoute
   PoliciesIndexRoute: typeof PoliciesIndexRoute
   RegressionsIndexRoute: typeof RegressionsIndexRoute
   RunsIndexRoute: typeof RunsIndexRoute
@@ -190,11 +190,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoliciesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/policies/$policyId': {
-      id: '/policies/$policyId'
-      path: '/policies/$policyId'
-      fullPath: '/policies/$policyId'
-      preLoaderRoute: typeof PoliciesPolicyIdRouteImport
+    '/policies/$runId': {
+      id: '/policies/$runId'
+      path: '/policies/$runId'
+      fullPath: '/policies/$runId'
+      preLoaderRoute: typeof PoliciesRunIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/regressions/': {
@@ -225,11 +225,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuitesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/suites/$suiteId': {
-      id: '/suites/$suiteId'
-      path: '/suites/$suiteId'
-      fullPath: '/suites/$suiteId'
-      preLoaderRoute: typeof SuitesSuiteIdRouteImport
+    '/suites/$runId': {
+      id: '/suites/$runId'
+      path: '/suites/$runId'
+      fullPath: '/suites/$runId'
+      preLoaderRoute: typeof SuitesRunIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -239,9 +239,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   NewTestRoute: NewTestRoute,
   SettingsRoute: SettingsRoute,
-  PoliciesPolicyIdRoute: PoliciesPolicyIdRoute,
+  PoliciesRunIdRoute: PoliciesRunIdRoute,
   RunsRunIdRoute: RunsRunIdRoute,
-  SuitesSuiteIdRoute: SuitesSuiteIdRoute,
+  SuitesRunIdRoute: SuitesRunIdRoute,
   PoliciesIndexRoute: PoliciesIndexRoute,
   RegressionsIndexRoute: RegressionsIndexRoute,
   RunsIndexRoute: RunsIndexRoute,

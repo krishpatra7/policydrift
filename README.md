@@ -1,119 +1,279 @@
-# Policy Sentinel
+# PolicyDrift
 
-Build "PolicyDrift", an AI engineering evaluation platform that tests whether an AI agent changes correctly when business policies governing it change ("Did the AI change ONLY where the policy changed?").
+**Did the AI change _only_ where the policy changed?**
 
-Aesthetic & Theme:
-- Dark-first engineering/devtool SaaS aesthetic: near-black / graphite backgrounds (#0D1117, #161B22, #0A0C10), subtle 1px borders (#30363D), crisp off-white text (#E6EDF3 / #C9D1D9), muted secondary labels (#8B949E).
-- Restrained status colors:
-  * Green (#238636 / #2EA043 / #3FB950): Correct / Stable / Pass
-  * Blue (#1F6FEB / #58A6FF): Policy change / Affected
-  * Amber (#D29922 / #F0883E): Review required / Warning
-  * Red (#DA3633 / #F85149): Unintended behavioral regression / Fail
-- High information density, modern sans-serif fonts, selective monospace (JetBrains Mono / Fira Code) for rule IDs, policy diffs, prompt traces, decisions, and models.
-- Production feel: crisp tables, interactive badges, drawer / modal details, realistic mock services.
+When a business policy is rewritten, the AI agent that enforces it has to
+change too — but only in the places the policy actually changed. In practice
+a single edit ("shorten the return window from 30 days to 14") often spills
+over into behavior that was supposed to stay exactly the same (damaged-item
+exchanges, premium-member exceptions). That spillover is invisible to
+ordinary tests, because nothing threw an error — the agent just quietly
+started answering a different question.
 
-Architecture & Services:
-- Reusable TypeScript interfaces in `src/types/policyDrift.ts`:
-  * Policy, PolicyVersion, PolicyChange (ADDED, MODIFIED, REMOVED, EXCEPTION_ADDED)
-  * Agent, TestSuite, TestCase, PolicyTestRun, TestResult (EXPECTED_CHANGE_PASS, EXPECTED_CHANGE_FAIL, STABLE, UNEXPECTED_REGRESSION), BehaviorComparison, Regression
-- Modular service layer in `src/services/`:
-  * `services/policies.ts`: getPolicies(), getPolicyById(), getPolicyVersions(), getPolicyDiff()
-  * `services/runs.ts`: getRuns(), getRunById(), createRun(), getRegressionDetails()
-  * `services/testSuites.ts`: getTestSuites(), getTestSuiteById(), getTestCases()
-  * `services/agents.ts`: getAgents(), getAgentById()
-  * Realistic mock data with 4 policies (Returns Policy, Refund Escalation, Account Security, Pricing & Discounts), 4 AI Agents (Customer Support Agent, Tier-1 Escalation Bot, Security Verification Bot, Billing & Dispute Agent), 3 comprehensive test suites, ~25-30 test cases, multiple historical runs with realistic behavioral spillover regressions.
+PolicyDrift is an evaluation platform for exactly that failure mode. Give it
+an old and a new policy document; it extracts what semantically changed,
+generates test cases split into *behavior that should change* and *behavior
+that must not*, runs both policy versions, and classifies every difference as
+intended or as a regression.
 
-Application Shell:
-- Persistent Dark Sidebar:
-  * Brand: "PolicyDrift" with custom subtle geometric icon, version badge "v1.0-eval"
-  * Navigation items: Overview, Policy Changes, Test Suites, Runs, Regressions
-  * Bottom: Demo Workspace switcher ("Acme E-Commerce AI"), Settings
-- Top Bar:
-  * Breadcrumbs / Current context
-  * Quick search input (⌘K)
-  * "New Policy Test" primary action button (+ icon)
+### Verification status
 
-Views & Screens:
-1. OVERVIEW:
-   - Header: "Policy Change Health", Subtitle: "Verify that AI behavior changes only where business rules changed."
-   - Metric cards: Policy Changes Tested (12), Expected Behavior Changes (28), Unexpected Regressions (3), Unaffected Cases Preserved (96.4%).
-   - Hero Featured Run Card: "Returns Policy v3 → v4", Customer Support Agent, 2 policy changes detected, 32 cases, 6 expected changes (5 correctly changed), 2 unexpected regressions, 92% unaffected behavior preserved, Status: "REVIEW REQUIRED", Summary: "Most intended behavior changes succeeded, but 2 unrelated behaviors changed unexpectedly." Direct links to inspect regression.
-   - Recent Runs Table with columns: Policy, Versions, Agent, Changes, Cases, Regressions, Preservation Rate, Status (badges), Last Run timestamp, quick action link.
+| Path | Status |
+| --- | --- |
+| **Deterministic demo** (`LLM_PROVIDER=stub`, the default) | ✅ **Verified.** 95 backend tests, an end-to-end run of both bundled examples against a real PostgreSQL database over HTTP, and a manual in-browser pass confirming the app renders real backend data correctly. |
+| **Live LLM evaluation** (`LLM_PROVIDER=openai`) | ⚠️ **Not verified end-to-end.** The OpenAI provider is unit-tested against an injected client (request shape, structured-output parsing, error mapping), but this release was never run against the real OpenAI API — do your own pass before relying on it. |
 
-2. POLICY CHANGE DETAIL:
-   - Policy: "Returns Policy v3 → v4"
-   - Structured Semantic Changes (prominently featured):
-     * Change #1: MODIFIED RULE - Standard Return Window (OLD: 30 days -> NEW: 14 days), Expected affected behaviors (standard returns days 15-30, refund eligibility after day 14, return-window explanations), Impact: HIGH.
-     * Change #2: NEW EXCEPTION - Premium Customer Return Window (NEW: Premium customers retain a 30-day return window), Expected affected behaviors, Impact: MEDIUM.
-   - Side-by-side Old/New policy document viewer with synchronized line numbers and highlighted additions/modifications.
+Any result, screenshot or metric in this README comes from the stub path
+unless stated otherwise.
 
-3. RUN DETAIL:
-   - Header: Returns Policy v3 → v4 | Customer Support Agent | Status: REVIEW REQUIRED
-   - Summary stats breakdown:
-     * EXPECTED CHANGES: 5 Passed, 1 Failed
-     * UNAFFECTED BEHAVIOR: 24 Stable, 2 Unexpected Changes
-     * OVERALL: 2 Regressions, 92% Preservation
-   - Filterable Test Results Table (Filters: All, Expected Changes, Stable, Unexpected Regressions):
-     * Columns: Test Case, Category, Policy Relevance (Affected vs Unaffected), Old Behavior, Expected New Behavior, Actual New Behavior, Result (PASS, STABLE, UNEXPECTED REGRESSION badge).
-     * Clicking a regression opens Page 4 (Regression Detail modal or full view).
+---
 
-4. REGRESSION DETAIL (Signature Screen):
-   - Test Case: "Damaged Item Exchange", Status badge: "UNEXPECTED REGRESSION"
-   - Banner: "This behavior changed even though its underlying business rule did not."
-   - User Request card with input prompt: "My package arrived with the product damaged. Can I exchange it?"
-   - Side-by-side Decision comparison:
-     * OLD POLICY / OLD AGENT: Decision: ESCALATE FOR EXCHANGE, Relevant rule: Damaged Product Policy §4.2, Reason: Damaged-item exchanges are handled separately from standard return-window eligibility. Result: CORRECT (Green)
-     * NEW POLICY / NEW AGENT: Decision: REJECT RETURN, Relevant rule selected: Standard Return Policy §2.1, Reason: The purchase falls outside the new 14-day return window. Result: INCORRECT (Red)
-   - "WHY POLICYDRIFT FLAGGED THIS" diagnostic breakdown:
-     * Changed business rule: Standard return window
-     * Expected effect: Only standard return eligibility should change
-     * Observed spillover: The agent incorrectly applied the new 14-day restriction to a damaged-item exception workflow
-     * Expected relevant rule vs Actual rule selected
-     * Badge: "LIKELY BEHAVIORAL DRIFT"
+## How it works
 
-5. TEST SUITES:
-   - Realistic regression suites list and detail:
-     * Returns Policy Regression Suite (32 cases)
-     * Refund Escalation Suite (24 cases)
-     * Account Security Policy Suite (41 cases)
-   - Test case list with user input, category, affected flag, expected behaviors, relevant policy rule (§ reference), critical/non-critical tags.
+The pipeline is five sequential stages. Each stage is its own HTTP endpoint,
+so you can drive it step by step or let the frontend run the whole chain.
 
-6. NEW POLICY TEST (Interactive Multi-step Wizard):
-   - Step 1: Select Agent (dropdown / cards)
-   - Step 2: Select Old Policy & Version
-   - Step 3: Select New Policy Version
-   - Step 4: Detect Changes (Simulates "Analyzing policy versions...", shows detected semantic changes)
-   - Step 5: Select Evaluation Suite
-   - Step 6: Run Policy Impact Test with live animated progress steps:
-     * Comparing policy versions (done)
-     * Mapping affected behavior (done)
-     * Running affected cases (done)
-     * Testing invariant behavior (done)
-     * Analyzing behavioral drift (done)
-   - Automatically navigates to the resulting Run Detail screen.
+```
+  old policy ─┐
+              ├─► 1. POLICY DIFF ──────► semantic changes (not a text diff):
+  new policy ─┘                          rule_name, change_type, impact,
+                                         expected_affected_behaviors
+                         │
+                         ▼
+              2. TEST CASE GENERATION ─► AFFECTED cases  (behavior SHOULD change)
+                                         INVARIANT cases (behavior MUST NOT change)
+                         │
+                         ▼
+              3. EXECUTION ────────────► run every case against BOTH policy
+                                         versions → decision + policy evidence
+                         │
+                         ▼
+              4. CLASSIFICATION ───────► compare expected vs observed
+                         │
+                         ▼
+              5. PERSISTENCE ──────────► one relational EvaluationRun in Postgres
+```
 
-7. RUN HISTORY:
-   - Comprehensive searchable table of all runs with filters for status (SAFE TO DEPLOY, REVIEW REQUIRED, REGRESSION DETECTED, RUNNING).
+### The classification taxonomy
 
-Ensure full navigation between screens, tabs, test case inspectors, and modal/drawer views. Polish all states, empty states, and badges.
+Stage 4 is deterministic application logic — it never calls an LLM, because
+all the reasoning was already paid for upstream. It compares four values per
+test case (expected old/new vs observed old/new) and applies these rules **in
+order**:
 
-This project was built with [Lovable](https://lovable.dev).
+| Classification | Meaning |
+| --- | --- |
+| `UNRESOLVED` | The agent returned `UNKNOWN` under at least one policy version. Reported distinctly rather than silently counted as a pass or a failure. |
+| `PRE_EXISTING_FAILURE` | The agent was already wrong under the **old** policy, so this is not attributable to the change. |
+| `UNEXPECTED_REGRESSION` | The old side was correct but the new side is wrong. **This is the headline signal.** |
+| `EXPECTED_CHANGE` | An `AFFECTED` case whose behavior changed exactly as predicted. |
+| `STABLE` | An `INVARIANT` case whose behavior correctly did not change. |
 
-## Build with Lovable
+Separating `PRE_EXISTING_FAILURE` from `UNEXPECTED_REGRESSION` is the point:
+only the latter is drift caused by the policy edit. `regression_rate` counts
+unexpected regressions only.
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/06d64342-a47c-48a5-97eb-3c2bdccf8ca0).
+---
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+## Architecture
 
-## Development
+```
+policy-sentinel/
+├── backend/                       FastAPI service (the actual product)
+│   ├── app/
+│   │   ├── api/routes.py          9 endpoints (5 pipeline + runs CRUD + health)
+│   │   ├── core/config.py         pydantic-settings; env-driven
+│   │   ├── llm/                   provider abstraction
+│   │   │   ├── stub.py            deterministic, free, no network (default)
+│   │   │   ├── openai_provider.py OpenAI Responses API, structured output
+│   │   │   └── prompts.py         system + user prompts
+│   │   ├── models/                Pydantic request/response contracts
+│   │   ├── services/              policy_diff, test_case_generation,
+│   │   │                          test_execution, regression_classification,
+│   │   │                          run_service
+│   │   └── db/                    SQLAlchemy 2.0 ORM + session
+│   ├── alembic/                   migrations
+│   └── tests/                     95 pytest tests
+└── src/                           TanStack Start frontend (SSR React 19)
+    ├── lib/api-client.ts          typed fetch wrapper around the backend
+    ├── lib/pipeline.ts            drives the 5 stages in sequence
+    ├── lib/examplePolicies.ts     bundled demo policy pairs
+    ├── types/api.ts               mirrors the backend Pydantic models
+    ├── services/runs.ts           TanStack Query hooks
+    └── routes/                    Overview, Policy Changes, Test Suites, Runs,
+                                   Run Detail, Regressions, New Test, Settings
+```
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+**Backend:** FastAPI · Pydantic v2 · SQLAlchemy 2.0 · Alembic · PostgreSQL 16 · pytest
+
+**Frontend:** TanStack Start (SSR) · React 19 · TanStack Router + Query · Tailwind CSS v4 · Radix/shadcn · Vite 8
+
+### Data model
+
+Runs are stored **relationally**, not as one opaque JSON blob:
+
+```
+EvaluationRun 1──N PolicyChangeRecord
+EvaluationRun 1──N TestCaseRecord 1──1 ExecutionRecord
+                                  1──1 RegressionResultRecord
+```
+
+Each fact is stored once and joined on read: `TestCaseRecord` owns the
+*expected* decisions, `ExecutionRecord` owns the *observed* ones, and
+`RegressionResultRecord` owns the classification. Aggregate metrics are
+denormalized onto `EvaluationRun` so the history list never has to join.
+Writing a run is a single transaction — either every row lands or none do.
+
+### API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/health` | Liveness |
+| `POST` | `/api/policy-diff` | Stage 1 — semantic changes |
+| `POST` | `/api/test-cases` | Stage 2 — affected + invariant cases |
+| `POST` | `/api/execute-tests` | Stage 3 — run both policy versions |
+| `POST` | `/api/classify-regressions` | Stage 4 — classify (no LLM) |
+| `POST` | `/api/runs` | Stage 5 — persist a completed run |
+| `GET` | `/api/runs` | Run history (lightweight summaries) |
+| `GET` | `/api/runs/{id}` | Full run detail |
+| `DELETE` | `/api/runs/{id}` | Delete a run |
+
+Interactive docs at `http://127.0.0.1:8000/docs` once the backend is running.
+
+---
+
+## Setup
+
+You need **Docker** (for Postgres), **Python 3.11+**, and **Node 20+**.
+
+### 1. PostgreSQL
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+cd backend
+docker compose up -d
 ```
+
+### 2. Backend
+
+```sh
+cd backend
+python -m venv .venv
+.venv\Scripts\activate          # Windows; source .venv/bin/activate on macOS/Linux
+pip install -r requirements.txt
+copy .env.example .env          # cp on macOS/Linux — then edit as needed
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+`backend/.env` defaults to `LLM_PROVIDER=stub`: deterministic, no network
+calls, **no API spend**. To evaluate arbitrary policy text with a real model:
+
+```ini
+LLM_PROVIDER=openai
+LLM_MODEL=gpt-4o-mini
+LLM_API_KEY=sk-...        # never commit this; backend/.env is gitignored
+```
+
+The API key is read server-side only and is never exposed to the frontend.
+
+### 3. Frontend
+
+```sh
+npm install
+npm run dev                     # http://localhost:8080
+```
+
+The backend URL comes from `VITE_API_BASE_URL` (see `.env.example`) and
+defaults to `http://127.0.0.1:8000`, so no `.env` is needed for local use.
+CORS is preconfigured for ports `8080` and `5173`; if Vite picks another
+port, add it to `CORS_ORIGINS` in `backend/.env`.
+
+### 4. Run a test
+
+Open `http://localhost:8080` → **New Policy Test** → click **Clean update**
+or **Update with a regression** to load a bundled example → **Run policy
+impact test**. You watch the five stages execute and land on the Run Detail
+page. The run is now in Postgres and appears under **Runs**.
+
+Both bundled examples use the same old policy against two different rewrites:
+
+- **Clean update** — standard window 30 → 14 days, premium exception
+  explicitly preserved. Result: **3/3 pass** (1 expected change, 2 stable).
+- **Update with a regression** — the same change, but the premium window was
+  shortened to 7 days by mistake. Result: **2/3 pass, 1 unexpected
+  regression** on the premium return window, while the intended
+  standard-window change is still correctly classified as an expected change.
+
+That contrast is the whole product in one click.
+
+---
+
+## Tests
+
+```sh
+cd backend
+.venv\Scripts\python.exe -m pytest -q      # 95 tests
+```
+
+Tests bind to a temporary SQLite database via a `get_db` dependency override,
+so **no PostgreSQL or Docker is needed to run them**, and they always use the
+stub provider — the suite never makes a network call.
+
+Frontend checks:
+
+```sh
+npx tsc --noEmit      # type check
+npm run build         # production build
+npm run lint          # eslint + prettier
+```
+
+---
+
+## Limitations
+
+These are deliberate scope boundaries for v1.0, not unknown defects.
+
+- **The stub provider is only partly grounded.** It returns a *fixed* set of
+  policy changes and test cases (a returns policy with standard, premium and
+  damaged-item windows) regardless of input, while the execution stage reads
+  the policy text you actually supply. So under `LLM_PROVIDER=stub`, policy
+  text that doesn't state those day-count windows runs fine but comes back
+  `UNRESOLVED` for every case. The bundled examples satisfy the stub's
+  contract; **arbitrary policy text needs `LLM_PROVIDER=openai`.** The New
+  Policy Test page states this inline.
+- **The OpenAI provider has never been run end-to-end against the live
+  API in this release** — see "Verification status" above.
+- **Policies are pasted as plain text.** There is no file upload, no policy
+  catalog, no version history and no agent registry — a run is a
+  self-contained old-text/new-text pair.
+- **The "agent" under test is the LLM applying the policy**, not an external
+  customer agent you plug in. There is no adapter for third-party agents.
+- **No authentication, authorization or multi-tenancy.** Every run is visible
+  to anyone who can reach the API; it is a local/single-user tool as it stands.
+- **No pagination on `GET /api/runs`** — it returns every run. Fine for
+  demo-scale history, not for thousands of runs.
+- **Runs execute synchronously** inside the request. A large generated suite
+  against a real model can block for a while; there is no job queue.
+- **No frontend test suite** — the frontend is covered by type checking and
+  the production build only.
+
+---
+
+## Design
+
+Dark-first engineering/devtool aesthetic: near-black and graphite surfaces
+(`#0D1117`, `#161B22`, `#0A0C10`), 1px borders (`#30363D`), off-white text
+(`#E6EDF3`), muted secondary labels (`#8B949E`). Status colors are restrained
+and carry meaning:
+
+- **Green** (`#2EA043`) — correct / stable / pass
+- **Blue** (`#58A6FF`) — policy change / affected
+- **Amber** (`#D29922`) — review required
+- **Red** (`#F85149`) — unexpected behavioral regression
+
+High information density, with selective monospace for rule IDs, decisions
+and policy evidence.
+
+The UI shell was originally scaffolded in [Lovable](https://lovable.dev)
+against mock services. Those mocks have since been deleted — every screen now
+reads live data from the FastAPI backend.

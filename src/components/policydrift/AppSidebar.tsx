@@ -8,7 +8,7 @@ import {
   Settings,
   ShieldAlert,
 } from "lucide-react";
-import { workspace } from "@/services/mockData";
+import { workspace } from "@/lib/workspace";
 
 const nav = [
   { to: "/", label: "Overview", icon: LayoutDashboard, exact: true },

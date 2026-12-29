@@ -9,9 +9,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { getPolicies } from "@/services/policies";
-import { getRuns } from "@/services/runs";
-import { getTestSuites } from "@/services/testSuites";
+import { sortRunsByNewest, useRunsQuery } from "@/services/runs";
 
 const labels: Record<string, string> = {
   policies: "Policy Changes",
@@ -26,6 +24,8 @@ export function TopBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const { data } = useRunsQuery();
+  const runs = sortRunsByNewest(data ?? []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -39,15 +39,13 @@ export function TopBar() {
   }, []);
 
   const segments = pathname.split("/").filter(Boolean);
-  const crumbs = segments.length
-    ? segments.map((s) => labels[s] ?? s)
-    : ["Overview"];
+  const crumbs = segments.length ? segments.map((s) => labels[s] ?? s) : ["Overview"];
 
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-4 border-b border-border bg-background/85 px-4 backdrop-blur md:px-6">
       <nav className="flex min-w-0 items-center gap-2 text-sm">
         <Link to="/" className="text-muted-foreground transition-colors hover:text-foreground">
-          Acme E-Commerce AI
+          PolicyDrift
         </Link>
         {crumbs.map((c, i) => (
           <span key={`${c}-${i}`} className="flex min-w-0 items-center gap-2">
@@ -71,7 +69,7 @@ export function TopBar() {
           className="hidden h-8 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-xs text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground sm:flex"
         >
           <Search className="size-3.5" />
-          <span>Search policies, runs, cases…</span>
+          <span>Search runs…</span>
           <kbd className="ml-6 rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">
             ⌘K
           </kbd>
@@ -86,51 +84,21 @@ export function TopBar() {
       </div>
 
       <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="Search policies, suites and runs…" />
+        <CommandInput placeholder="Search runs…" />
         <CommandList>
-          <CommandEmpty>No results found.</CommandEmpty>
-          <CommandGroup heading="Policies">
-            {getPolicies().map((p) => (
-              <CommandItem
-                key={p.id}
-                value={`policy ${p.name}`}
-                onSelect={() => {
-                  setOpen(false);
-                  void navigate({ to: "/policies/$policyId", params: { policyId: p.id } });
-                }}
-              >
-                {p.name}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-          <CommandGroup heading="Test suites">
-            {getTestSuites().map((s) => (
-              <CommandItem
-                key={s.id}
-                value={`suite ${s.name}`}
-                onSelect={() => {
-                  setOpen(false);
-                  void navigate({ to: "/suites/$suiteId", params: { suiteId: s.id } });
-                }}
-              >
-                {s.name}
-              </CommandItem>
-            ))}
-          </CommandGroup>
+          <CommandEmpty>No runs found.</CommandEmpty>
           <CommandGroup heading="Runs">
-            {getRuns().map((r) => (
+            {runs.map((r) => (
               <CommandItem
                 key={r.id}
-                value={`run ${r.id} ${r.policyId}`}
+                value={`run ${r.id} ${r.name ?? ""}`}
                 onSelect={() => {
                   setOpen(false);
                   void navigate({ to: "/runs/$runId", params: { runId: r.id } });
                 }}
               >
-                <span className="font-mono text-xs">{r.id}</span>
-                <span className="text-muted-foreground">
-                  {r.fromVersion} → {r.toVersion}
-                </span>
+                <span className="text-foreground">{r.name ?? "Untitled run"}</span>
+                <span className="ml-2 font-mono text-xs text-muted-foreground">{r.id}</span>
               </CommandItem>
             ))}
           </CommandGroup>

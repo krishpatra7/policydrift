@@ -5,7 +5,10 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 *.egg-info/
+# Secrets: never commit any .env variant (including local backups).
 .env
+.env.*
+!.env.example
 
 # Logs
 logs
@@ -17,6 +20,9 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+# This project uses bun (bun.lock); ignore npm's lockfile in case npm was
+# used locally instead of bun.
+package-lock.json
 dist
 dist-ssr
 .output
