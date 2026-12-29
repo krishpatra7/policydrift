@@ -14,7 +14,7 @@ settings = get_settings()
 app = FastAPI(
     title="PolicyDrift API",
     description="Backend for evaluating whether an AI agent changes correctly when policy changes.",
-    version="0.1.0",
+    version="1.0.0",
 )
 
 app.add_middleware(

@@ -1,6 +1,6 @@
 # PolicyDrift API
 
-Python FastAPI backend for PolicyDrift. It persists completed evaluation runs to PostgreSQL (Phase 6) but does not yet connect to the React frontend.
+Python FastAPI backend for PolicyDrift. It persists completed evaluation runs to PostgreSQL and is fully integrated with the TanStack Start frontend — every screen reads live data from this API. See the root [README](../README.md) for the end-to-end architecture, the verified demo, and the `Verification status` distinction between the deterministic stub provider and live OpenAI evaluation.
 
 ## Setup
 

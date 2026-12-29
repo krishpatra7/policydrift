@@ -29,6 +29,9 @@ dist-ssr
 .vinxi
 .tanstack/**
 .nitro
+# Build-time manifest/cache dir used by @lovable.dev/vite-tanstack-config
+# (route manifest, document set) — not meant to be tracked.
+.lovable/
 *.local
 
 # Wrangler / Cloudflare

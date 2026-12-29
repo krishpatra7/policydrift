@@ -16,6 +16,36 @@ generates test cases split into *behavior that should change* and *behavior
 that must not*, runs both policy versions, and classifies every difference as
 intended or as a regression.
 
+### Screenshots
+
+**Dashboard** — run history and aggregate metrics across every persisted evaluation:
+
+![Overview dashboard](docs/screenshots/overview.png)
+
+**Regression caught** — the deliberately-introduced "Update with a regression" scenario: the standard-window change is correctly classified `EXPECTED_CHANGE`, while the premium-window change that should **not** have moved is caught as `UNEXPECTED_REGRESSION`:
+
+![Run Detail — regression results](docs/screenshots/run-detail-regression.png)
+
+<details>
+<summary>More screens</summary>
+
+Semantic policy-change analysis (not a text diff) for the same run:
+
+![Policy change analysis](docs/screenshots/policy-analysis.png)
+
+New Policy Test, with the bundled example loader:
+
+![New Policy Test](docs/screenshots/new-policytest.png)
+
+</details>
+
+> **These screenshots show the deterministic demo** (`LLM_PROVIDER=stub`,
+> described below), run and re-run during development and verification —
+> not a production deployment or a benchmark against real-world traffic.
+> The dashboard's aggregate counts (run count, pass rate, regression count)
+> accumulate repeated runs of the same two bundled scenarios made while
+> testing this project, not independent real-world evaluations.
+
 ### Verification status
 
 | Path | Status |
@@ -78,7 +108,7 @@ unexpected regressions only.
 ## Architecture
 
 ```
-policy-sentinel/
+policydrift/
 ├── backend/                       FastAPI service (the actual product)
 │   ├── app/
 │   │   ├── api/routes.py          9 endpoints (5 pipeline + runs CRUD + health)
@@ -145,6 +175,11 @@ Interactive docs at `http://127.0.0.1:8000/docs` once the backend is running.
 ## Setup
 
 You need **Docker** (for Postgres), **Python 3.11+**, and **Node 20+**.
+
+```sh
+git clone https://github.com/krishpatra7/policydrift.git
+cd policydrift
+```
 
 ### 1. PostgreSQL
 

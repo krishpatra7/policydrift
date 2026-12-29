@@ -1,5 +1,11 @@
 {
-  "name": "tanstack_start_ts",
+  "name": "policydrift",
+  "version": "1.0.0",
+  "description": "Evaluation platform that tests whether an AI agent changes behavior only where a business policy actually changed.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/krishpatra7/policydrift.git"
+  },
   "private": true,
   "sideEffects": false,
   "type": "module",
