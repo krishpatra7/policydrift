@@ -16,6 +16,11 @@ generates test cases split into *behavior that should change* and *behavior
 that must not*, runs both policy versions, and classifies every difference as
 intended or as a regression.
 
+**Status:** v1.0, runs locally (not deployed). The deterministic demo is
+verified. Live LLM evaluation is implemented but **not yet verified** against
+the real API, so semantic analysis of your own policy text is unproven.
+See [Verification status](#verification-status).
+
 ### Screenshots
 
 **Dashboard** — run history and aggregate metrics across every persisted evaluation:
@@ -44,7 +49,9 @@ New Policy Test, with the bundled example loader:
 > not a production deployment or a benchmark against real-world traffic.
 > The dashboard's aggregate counts (run count, pass rate, regression count)
 > accumulate repeated runs of the same two bundled scenarios made while
-> testing this project, not independent real-world evaluations.
+> testing this project, not independent real-world evaluations. The policy
+> changes, test cases and expected decisions shown are fixed fixtures from the
+> stub provider, not model output.
 
 ### Verification status
 
@@ -174,7 +181,8 @@ Interactive docs at `http://127.0.0.1:8000/docs` once the backend is running.
 
 ## Setup
 
-You need **Docker** (for Postgres), **Python 3.11+**, and **Node 20+**.
+You need **Docker** (for Postgres), **Python 3.11+**, **Node 20.19+ or 22.12+**,
+and optionally [Bun](https://bun.sh) (the committed lockfile is `bun.lock`).
 
 ```sh
 git clone https://github.com/krishpatra7/policydrift.git
@@ -190,12 +198,13 @@ docker compose up -d
 
 ### 2. Backend
 
+From the same `backend` directory:
+
 ```sh
-cd backend
 python -m venv .venv
-.venv\Scripts\activate          # Windows; source .venv/bin/activate on macOS/Linux
+source .venv/bin/activate       # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-copy .env.example .env          # cp on macOS/Linux — then edit as needed
+cp .env.example .env            # Windows: copy — then edit as needed
 alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
@@ -213,8 +222,10 @@ The API key is read server-side only and is never exposed to the frontend.
 
 ### 3. Frontend
 
+In a second terminal, from the repository root:
+
 ```sh
-npm install
+bun install --frozen-lockfile   # reproducible; `npm install` works but resolves fresh versions
 npm run dev                     # http://localhost:8080
 ```
 
@@ -246,8 +257,8 @@ That contrast is the whole product in one click.
 ## Tests
 
 ```sh
-cd backend
-.venv\Scripts\python.exe -m pytest -q      # 95 tests
+cd backend                      # with the virtual environment active
+python -m pytest -q             # 95 tests
 ```
 
 Tests bind to a temporary SQLite database via a `get_db` dependency override,
@@ -268,14 +279,17 @@ npm run lint          # eslint + prettier
 
 These are deliberate scope boundaries for v1.0, not unknown defects.
 
-- **The stub provider is only partly grounded.** It returns a *fixed* set of
-  policy changes and test cases (a returns policy with standard, premium and
-  damaged-item windows) regardless of input, while the execution stage reads
-  the policy text you actually supply. So under `LLM_PROVIDER=stub`, policy
-  text that doesn't state those day-count windows runs fine but comes back
-  `UNRESOLVED` for every case. The bundled examples satisfy the stub's
-  contract; **arbitrary policy text needs `LLM_PROVIDER=openai`.** The New
-  Policy Test page states this inline.
+- **The stub provider is a demo fixture, not an analyzer.** Its policy changes,
+  test cases and expected decisions are fixed (a returns policy with standard,
+  premium and damaged-item windows) whatever you paste in. Only the execution
+  stage reads your text. Text that states none of those windows comes back
+  `UNRESOLVED`. Text that does state them but differs in other ways still gets
+  the three fixed changes, and can report a regression that is not real (for
+  example, a wording-only edit of the bundled old policy does). The bundled
+  examples satisfy the stub's contract; **arbitrary policy text needs
+  `LLM_PROVIDER=openai`.**
+- **Under the live provider, one model both writes the expected decisions and
+  produces the observed ones.** There is no human-labelled ground truth yet.
 - **The OpenAI provider has never been run end-to-end against the live
   API in this release** — see "Verification status" above.
 - **Policies are pasted as plain text.** There is no file upload, no policy
@@ -311,4 +325,4 @@ and policy evidence.
 
 The UI shell was originally scaffolded in [Lovable](https://lovable.dev)
 against mock services. Those mocks have since been deleted — every screen now
-reads live data from the FastAPI backend.
+reads live data from the FastAPI backend. AI coding tools assisted development.

@@ -22,7 +22,7 @@ a model, that's a design regression, not a feature.
 ## Before committing
 
 ```sh
-cd backend && .venv\Scripts\python.exe -m pytest -q   # 95 tests
+cd backend && python -m pytest -q   # 95 tests (virtualenv active)
 cd .. && npx tsc --noEmit && npm run build
 ```
 

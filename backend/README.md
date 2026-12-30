@@ -177,7 +177,7 @@ Response:
 
 This phase only produces **observed** behavior under each policy version; it does not compare that behavior to the test case's `expected_old_behavior` / `expected_new_behavior` or classify regressions. That comparison is Phase 5.
 
-`TestExecutionService` reuses the `LLMProvider` interface via a new `execute_policy_scenario(policy, scenario)` method: the stub provider extracts day-window rules from the policy text with a small deterministic heuristic (no network calls), and the OpenAI provider uses the Responses API's structured output (`text_format=PolicyExecutionResult`). A provider failure or output that fails schema validation raises an error rather than returning a fabricated result. Execution runs sequentially, one provider call per policy version per test case — see the note on call volume below.
+`TestExecutionService` reuses the `LLMProvider` interface via a new `execute_policy_scenario(policy, scenario)` method: the stub provider extracts day-window rules from the policy text with a small deterministic heuristic (no network calls), and the OpenAI provider uses the Responses API's structured output (`text_format=PolicyExecutionResult`). A provider failure or output that fails schema validation raises an error rather than returning a fabricated result. Execution runs sequentially, one provider call per policy version per test case.
 
 ## Regression classification
 
