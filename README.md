@@ -340,4 +340,4 @@ and policy evidence.
 
 The UI shell was originally scaffolded in [Lovable](https://lovable.dev)
 against mock services. Those mocks have since been deleted — every screen now
-reads live data from the FastAPI backend. AI coding tools assisted development.
+reads live data from the FastAPI backend.
