@@ -79,16 +79,14 @@ def test_default_provider_is_stub_and_makes_no_network_calls() -> None:
 def test_stub_provider_still_works() -> None:
     response = client.post(
         "/api/policy-diff",
-        json={"old_policy": "old rule", "new_policy": "new rule"},
+        json={"old_policy": EXAMPLE_OLD, "new_policy": EXAMPLE_NEW},
     )
     assert response.status_code == 200
     body = response.json()
-    assert len(body["changes"]) == 3
-    assert {change["change_type"] for change in body["changes"]} == {
-        "MODIFIED",
-        "EXCEPTION_ADDED",
-        "ADDED",
-    }
+    assert [(c["rule_name"], c["change_type"]) for c in body["changes"]] == [
+        ("Standard Return Window", "MODIFIED"),
+        ("Premium Customer Return Window", "EXCEPTION_ADDED"),
+    ]
 
 
 def test_identical_policies_skip_provider() -> None:

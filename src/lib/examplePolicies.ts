@@ -1,19 +1,18 @@
 /**
  * Bundled demo policy pairs for the default `LLM_PROVIDER=stub` backend.
  *
- * The stub provider is deterministic and makes no paid API calls, but it is
- * only *partly* grounded: it returns a fixed set of policy changes and test
- * cases describing a returns policy, while the execution step reads the
- * actual policy text you supply. So the stub can only produce a meaningful
- * (non-UNKNOWN) decision when the supplied policy actually states the rules
- * those fixed test cases probe — a "standard" window, a "premium" window and
- * a "damaged" item window, each with an explicit day count.
+ * The stub provider is deterministic and makes no paid API calls. It parses a
+ * small closed grammar for returns policies and rejects (HTTP 422) any text
+ * outside it. Calling something a regression needs to know the intent, so it
+ * assumes one fixed brief: the update is meant to shorten the standard window
+ * and leave the premium and damaged-item windows alone.
  *
- * These two pairs satisfy that contract, so they let the whole
+ * These two pairs fit that grammar, so they let the whole
  * diff -> generate -> execute -> classify -> persist pipeline be demonstrated
  * end to end with no API key. Run arbitrary policy text against
  * `LLM_PROVIDER=openai` instead. The expected outcomes below are produced by
- * the real pipeline, not hardcoded in the UI.
+ * the real pipeline, not hardcoded in the UI, and backend/tests reads this
+ * file to check them.
  */
 export interface ExamplePolicyPair {
   key: string;

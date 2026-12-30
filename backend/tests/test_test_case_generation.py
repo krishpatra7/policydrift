@@ -203,7 +203,9 @@ def test_stub_provider_generates_affected_and_invariant_cases() -> None:
     affected = [tc for tc in parsed.test_cases if tc.test_type == TestCaseType.AFFECTED]
     invariant = [tc for tc in parsed.test_cases if tc.test_type == TestCaseType.INVARIANT]
     assert len(affected) == 1
-    assert len(invariant) == 2
+    # EXAMPLE_OLD states no premium rule, so there is no grounded old-side
+    # expectation for a premium case; only the damaged-item one is generated.
+    assert [tc.id for tc in invariant] == ["invariant-1"]
 
     for case in affected:
         assert case.expected_old_decision != case.expected_new_decision

@@ -24,6 +24,17 @@ export class PipelineStageError extends Error {
   }
 }
 
+/** The policies produced nothing to test. A valid outcome, not a failure. */
+export class NothingToTestError extends Error {
+  readonly changeCount: number;
+
+  constructor(changeCount: number) {
+    super("No test cases were generated for this policy pair.");
+    this.name = "NothingToTestError";
+    this.changeCount = changeCount;
+  }
+}
+
 export interface RunPipelineInput {
   name: string;
   oldPolicy: string;
@@ -55,6 +66,7 @@ export async function runPolicyDriftPipeline(
   const testCases = await guard("test-cases", () =>
     apiClient.generateTestCases({ old_policy, new_policy }),
   );
+  if (testCases.test_cases.length === 0) throw new NothingToTestError(diff.changes.length);
 
   onStage("execute");
   const executions = await guard("execute", () =>
