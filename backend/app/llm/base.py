@@ -27,6 +27,12 @@ class LLMOutputValidationError(LLMServiceError):
     status_code = 502
 
 
+class LLMUnsupportedInputError(LLMServiceError):
+    """The provider cannot analyze this input and refuses to guess."""
+
+    status_code = 422
+
+
 class LLMProvider(ABC):
     """Compare two policies and return structured JSON (not prose).
 

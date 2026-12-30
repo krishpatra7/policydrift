@@ -67,10 +67,7 @@ def test_policy_diff_rejects_whitespace_only_input() -> None:
 
 def test_stub_service_matches_api_contract() -> None:
     service = StubPolicyDiffService()
-    changes = service.diff("old", "new")
-    assert len(changes) == 3
-    assert {change.change_type for change in changes} == {
-        ChangeType.MODIFIED,
-        ChangeType.EXCEPTION_ADDED,
-        ChangeType.ADDED,
-    }
+    [change] = service.diff(VALID_PAYLOAD["old_policy"], VALID_PAYLOAD["new_policy"])
+    assert change.change_type is ChangeType.MODIFIED
+    assert change.old_text == VALID_PAYLOAD["old_policy"]
+    assert change.new_text == VALID_PAYLOAD["new_policy"]

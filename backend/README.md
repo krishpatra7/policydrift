@@ -104,7 +104,7 @@ Tests mock any non-stub provider and must not call a paid API. Run-persistence t
 
 `POST /api/policy-diff` validates input, then `PolicyDiffService` calls an `LLMProvider`.
 
-- `LLM_PROVIDER=stub` (default): deterministic local example. No paid calls.
+- `LLM_PROVIDER=stub` (default): deterministic demo, no paid calls. It parses a small closed grammar for returns policies and derives every change from the supplied text. Text it cannot parse, or a change whose intent it cannot judge, raises `LLMUnsupportedInputError` (`422`) rather than returning a guess. Equivalent rewordings return no changes.
 - `LLM_PROVIDER=openai`: calls the OpenAI Responses API with structured output (`text_format=PolicyDiffResponse`), so replies are schema-validated by the SDK rather than parsed from prose. Requires `LLM_MODEL` and `LLM_API_KEY`. A provider failure or a response that doesn't parse into `PolicyDiffResponse` raises an error — it never fabricates a successful diff.
 - Other provider names are rejected with a configuration error.
 
@@ -137,7 +137,7 @@ Set `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY` in `.env` only (never commit 
 - `INVARIANT` test cases describe a scenario whose expected **decision** must stay the same despite the policy update: `expected_old_decision == expected_new_decision`. This holds even when the underlying rule text changed or gained a new exception — what matters is whether the observable decision moved, not whether the source rule did. `TestCase` validates this invariant and rejects a mismatched combination (e.g. an `AFFECTED` case whose two expected decisions are identical).
 - `expected_old_behavior` / `expected_new_behavior` are free-form explanatory strings (useful for a UI). `expected_old_decision` / `expected_new_decision` are the structured `ALLOW` | `DENY` | `UNKNOWN` counterpart of those strings, generated directly by the model alongside them. Phase 5's regression classifier compares these structured fields against Phase 4's observed decisions — it never parses the free-form strings.
 
-Internally, `TestCaseGenerationService` first runs the same semantic policy diff used by `/api/policy-diff`, then passes the detected changes to the provider as grounding context for test-case generation. This reuses the `LLMProvider` interface: the stub provider returns a deterministic demo set with no network calls, and the OpenAI provider uses the Responses API's structured output (`text_format=TestCaseGenerationResponse`). Generated test cases are required to be grounded in the supplied policy text — the prompt explicitly forbids inventing SLAs, escalation procedures, refund processing, or other behavior not stated in the policies. A provider failure or output that fails schema validation raises an error rather than returning a fabricated result.
+Internally, `TestCaseGenerationService` first runs the same semantic policy diff used by `/api/policy-diff`, then passes the detected changes to the provider as grounding context for test-case generation. This reuses the `LLMProvider` interface: the stub provider derives its cases from the parsed day-count windows with no network calls, and the OpenAI provider uses the Responses API's structured output (`text_format=TestCaseGenerationResponse`). Generated test cases are required to be grounded in the supplied policy text — the prompt explicitly forbids inventing SLAs, escalation procedures, refund processing, or other behavior not stated in the policies. A provider failure or output that fails schema validation raises an error rather than returning a fabricated result.
 
 ## Test execution
 
@@ -177,7 +177,7 @@ Response:
 
 This phase only produces **observed** behavior under each policy version; it does not compare that behavior to the test case's `expected_old_behavior` / `expected_new_behavior` or classify regressions. That comparison is Phase 5.
 
-`TestExecutionService` reuses the `LLMProvider` interface via a new `execute_policy_scenario(policy, scenario)` method: the stub provider extracts day-window rules from the policy text with a small deterministic heuristic (no network calls), and the OpenAI provider uses the Responses API's structured output (`text_format=PolicyExecutionResult`). A provider failure or output that fails schema validation raises an error rather than returning a fabricated result. Execution runs sequentially, one provider call per policy version per test case — see the note on call volume below.
+`TestExecutionService` reuses the `LLMProvider` interface via a new `execute_policy_scenario(policy, scenario)` method: the stub provider applies the day-count windows it parsed from the policy text and returns `UNKNOWN` if the policy or scenario falls outside its grammar (no network calls), and the OpenAI provider uses the Responses API's structured output (`text_format=PolicyExecutionResult`). A provider failure or output that fails schema validation raises an error rather than returning a fabricated result. Execution runs sequentially, one provider call per policy version per test case.
 
 ## Regression classification
 

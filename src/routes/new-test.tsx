@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  NothingToTestError,
   PIPELINE_STAGES,
   PipelineStageError,
   pipelineErrorMessage,
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/new-test")({
   component: NewTestWizard,
 });
 
-type Phase = "form" | "running" | "error";
+type Phase = "form" | "running" | "error" | "nothing-to-test";
 
 function stageLabel(stage: PipelineStage): string {
   return PIPELINE_STAGES.find((s) => s.key === stage)?.label ?? stage;
@@ -52,6 +53,7 @@ function NewTestWizard() {
   const [completedStages, setCompletedStages] = useState<Set<PipelineStage>>(new Set());
   const [failedStage, setFailedStage] = useState<PipelineStage | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [untestedChanges, setUntestedChanges] = useState(0);
 
   const canSubmit =
     phase !== "running" && oldPolicy.trim().length > 0 && newPolicy.trim().length > 0;
@@ -78,6 +80,11 @@ function NewTestWizard() {
       await queryClient.invalidateQueries({ queryKey: runsQueryKey });
       void navigate({ to: "/runs/$runId", params: { runId } });
     } catch (err) {
+      if (err instanceof NothingToTestError) {
+        setUntestedChanges(err.changeCount);
+        setPhase("nothing-to-test");
+        return;
+      }
       const stage = err instanceof PipelineStageError ? err.stage : null;
       setFailedStage(stage);
       setErrorMessage(pipelineErrorMessage(err));
@@ -139,11 +146,10 @@ function NewTestWizard() {
                 ))}
               </div>
               <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                With the default <code className="font-mono">stub</code> provider the agent only
-                reaches a grounded decision on policies that state an explicit day-count window for
-                standard, premium and damaged items — the bundled examples do. Other policy text
-                will run, but tests are likely to come back{" "}
-                <span className="font-mono">UNRESOLVED</span>. Set{" "}
+                The default <code className="font-mono">stub</code> provider is a deterministic
+                demo. It only understands returns policies worded like these examples, and assumes
+                the update is meant to shorten the standard window and nothing else. Any other
+                policy text is rejected rather than guessed at. Set{" "}
                 <code className="font-mono">LLM_PROVIDER=openai</code> on the backend to evaluate
                 arbitrary policies.
               </p>
@@ -202,6 +208,22 @@ function NewTestWizard() {
           </ul>
         ) : null}
 
+        {phase === "nothing-to-test" ? (
+          <div className="flex items-start gap-3 rounded-lg border border-border bg-surface/50 p-4">
+            <Check className="mt-0.5 size-4 shrink-0 text-info-bright" />
+            <div>
+              <p className="text-sm font-medium text-foreground">
+                {untestedChanges === 0
+                  ? "No semantic policy changes detected"
+                  : `${untestedChanges} policy change(s) detected, but no test cases generated`}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                There is nothing to evaluate for this policy pair, so no run was saved.
+              </p>
+            </div>
+          </div>
+        ) : null}
+
         {phase === "error" ? (
           <div className="space-y-4">
             <ul className="space-y-3">
@@ -251,7 +273,7 @@ function NewTestWizard() {
       </div>
 
       <div className="flex justify-between">
-        {phase === "error" ? (
+        {phase === "error" || phase === "nothing-to-test" ? (
           <button
             onClick={handleReset}
             className="rounded-md border border-border bg-surface px-4 py-2 text-xs text-foreground transition-colors hover:border-border-strong"
