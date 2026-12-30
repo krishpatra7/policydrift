@@ -45,20 +45,17 @@ New Policy Test, with the bundled example loader:
 </details>
 
 > **These screenshots show the deterministic demo** (`LLM_PROVIDER=stub`,
-> described below), run and re-run during development and verification —
-> not a production deployment or a benchmark against real-world traffic.
-> The dashboard's aggregate counts (run count, pass rate, regression count)
-> accumulate repeated runs of the same two bundled scenarios made while
-> testing this project, not independent real-world evaluations. The policy
-> changes, test cases and expected decisions shown are fixed fixtures from the
-> stub provider, not model output.
+> described below): one run of each bundled example against a fresh local
+> database. They are not a production deployment, model output, or a benchmark
+> against real-world traffic.
 
 ### Verification status
 
 | Path | Status |
 | --- | --- |
-| **Deterministic demo** (`LLM_PROVIDER=stub`, the default) | ✅ **Verified.** 95 backend tests, an end-to-end run of both bundled examples against a real PostgreSQL database over HTTP, and a manual in-browser pass confirming the app renders real backend data correctly. |
-| **Live LLM evaluation** (`LLM_PROVIDER=openai`) | ⚠️ **Not verified end-to-end.** The OpenAI provider is unit-tested against an injected client (request shape, structured-output parsing, error mapping), but this release was never run against the real OpenAI API — do your own pass before relying on it. |
+| **Deterministic demo** (`LLM_PROVIDER=stub`, the default) | ✅ **Verified** on 2026-12-29. 133 backend tests, migrations up and down on PostgreSQL 16, and a scripted browser run of both bundled examples through the real UI, API and database. |
+| **Rejection of unsupported text** (stub) | ✅ **Verified.** Equivalent rewordings report no change. Text outside the demo's grammar gets a `422` with a reason, and nothing is saved. Covered by `backend/tests/test_stub_grounding.py` and the same browser run. |
+| **Live LLM evaluation** (`LLM_PROVIDER=openai`) | ⚠️ **Not verified.** The provider is unit-tested against an injected client (request shape, structured-output parsing, error mapping), but no successful run against the real OpenAI API has been recorded. [How to run one](#live-verification). |
 
 Any result, screenshot or metric in this README comes from the stub path
 unless stated otherwise.
@@ -130,7 +127,7 @@ policydrift/
 │   │   │                          run_service
 │   │   └── db/                    SQLAlchemy 2.0 ORM + session
 │   ├── alembic/                   migrations
-│   └── tests/                     95 pytest tests
+│   └── tests/                     133 pytest tests
 └── src/                           TanStack Start frontend (SSR React 19)
     ├── lib/api-client.ts          typed fetch wrapper around the backend
     ├── lib/pipeline.ts            drives the 5 stages in sequence
@@ -258,7 +255,7 @@ That contrast is the whole product in one click.
 
 ```sh
 cd backend                      # with the virtual environment active
-python -m pytest -q             # 95 tests
+python -m pytest -q             # 133 tests
 ```
 
 Tests bind to a temporary SQLite database via a `get_db` dependency override,
@@ -268,10 +265,28 @@ stub provider — the suite never makes a network call.
 Frontend checks:
 
 ```sh
-npx tsc --noEmit      # type check
+npm run typecheck     # tsc --noEmit
 npm run build         # production build
 npm run lint          # eslint + prettier
 ```
+
+CI runs the backend tests and these three checks on every pull request.
+
+### Live verification
+
+`backend/scripts/live_verification.py` runs one bundled example through the
+real OpenAI API and saves the result to `docs/verification/live-openai.json`.
+**It makes billed calls**: at most 10 by default (one diff, one generation, two
+per test case, up to 4 cases). It needs `LLM_MODEL` and `LLM_API_KEY` in
+`backend/.env`, saves nothing if any stage fails, and never writes the key.
+
+```sh
+cd backend
+python -m scripts.live_verification --confirm-billed
+```
+
+A saved result shows that the live pipeline works, not that its judgements are
+accurate. See the note on ground truth under Limitations.
 
 ---
 
@@ -279,19 +294,19 @@ npm run lint          # eslint + prettier
 
 These are deliberate scope boundaries for v1.0, not unknown defects.
 
-- **The stub provider is a demo fixture, not an analyzer.** Its policy changes,
-  test cases and expected decisions are fixed (a returns policy with standard,
-  premium and damaged-item windows) whatever you paste in. Only the execution
-  stage reads your text. Text that states none of those windows comes back
-  `UNRESOLVED`. Text that does state them but differs in other ways still gets
-  the three fixed changes, and can report a regression that is not real (for
-  example, a wording-only edit of the bundled old policy does). The bundled
-  examples satisfy the stub's contract; **arbitrary policy text needs
+- **The stub provider is a demo, not a general analyzer.** It parses a small
+  closed grammar (standard, premium and damaged-item windows plus a few fixed
+  clauses) and derives its changes, test cases and decisions from your text.
+  Anything outside that grammar is rejected; **arbitrary policy text needs
   `LLM_PROVIDER=openai`.**
+- **The stub assumes the intent of an update.** Policy text does not say which
+  changes were deliberate, so the stub assumes the update should shorten the
+  standard window and nothing else. That assumption is why the shortened premium
+  window in the second example counts as a regression.
 - **Under the live provider, one model both writes the expected decisions and
   produces the observed ones.** There is no human-labelled ground truth yet.
-- **The OpenAI provider has never been run end-to-end against the live
-  API in this release** — see "Verification status" above.
+- **No successful end-to-end run against the live OpenAI API has been
+  recorded** — see "Verification status" above.
 - **Policies are pasted as plain text.** There is no file upload, no policy
   catalog, no version history and no agent registry — a run is a
   self-contained old-text/new-text pair.

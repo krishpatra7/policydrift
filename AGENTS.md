@@ -8,7 +8,8 @@ rationale — this file is just the operating constraints.
 
 - The backend defaults to `LLM_PROVIDER=stub` (deterministic, no network
   calls). **Never switch a test run or CI to `LLM_PROVIDER=openai` without
-  explicit approval** — that provider makes real, billed OpenAI calls.
+  explicit approval** — that provider makes real, billed OpenAI calls. The same
+  goes for `backend/scripts/live_verification.py`.
 - `backend/tests/` always run against the stub provider and a temporary
   SQLite database; they never need Docker, Postgres, or a network connection.
 
@@ -19,11 +20,15 @@ never call an LLM. It only compares already-structured `ALLOW`/`DENY`/`UNKNOWN`
 values produced by earlier pipeline stages. If a change makes this step call
 a model, that's a design regression, not a feature.
 
+The stub provider must fail closed: derive every change, test case and decision
+from the supplied text, and raise `LLMUnsupportedInputError` for anything else.
+Never make it return canned results for text it did not parse.
+
 ## Before committing
 
 ```sh
-cd backend && python -m pytest -q   # 95 tests (virtualenv active)
-cd .. && npx tsc --noEmit && npm run build
+cd backend && python -m pytest -q   # 133 tests (virtualenv active)
+cd .. && npm run typecheck && npm run lint && npm run build
 ```
 
 ## Secrets
