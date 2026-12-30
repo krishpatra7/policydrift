@@ -16,7 +16,7 @@ generates test cases split into *behavior that should change* and *behavior
 that must not*, runs both policy versions, and classifies every difference as
 intended or as a regression.
 
-**Status:** v1.0, runs locally (not deployed). The deterministic demo is
+**Status:** v1.1.0, runs locally (not deployed). The deterministic demo is
 verified. Live LLM evaluation is implemented but **not yet verified** against
 the real API, so semantic analysis of your own policy text is unproven.
 See [Verification status](#verification-status).
@@ -292,7 +292,7 @@ accurate. See the note on ground truth under Limitations.
 
 ## Limitations
 
-These are deliberate scope boundaries for v1.0, not unknown defects.
+These are deliberate scope boundaries for v1.1.0, not unknown defects.
 
 - **The stub provider is a demo, not a general analyzer.** It parses a small
   closed grammar (standard, premium and damaged-item windows plus a few fixed
