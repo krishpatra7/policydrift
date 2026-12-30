@@ -34,7 +34,9 @@ export function AppSidebar() {
         <BrandMark />
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold text-foreground">PolicyDrift</div>
-          <div className="font-mono text-[10px] tracking-wide text-muted-foreground">v1.0-eval</div>
+          <div className="font-mono text-[10px] tracking-wide text-muted-foreground">
+            v1.1.0-eval
+          </div>
         </div>
       </div>
 
